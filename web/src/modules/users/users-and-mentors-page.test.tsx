@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MentorsPage } from '@/modules/mentors/mentors-page'
 import type { LoggedUser } from '@/types/auth'
 import type { User, UserAnalyticsResponse } from '@/types/user'
-import { UsersPage } from './users-page'
+import { formatClassroomFilterLabel, UsersPage } from './users-page'
 
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
@@ -78,5 +78,13 @@ describe('users and mentors tables', () => {
 
     expect(usersTable).toContain('Matrícula')
     expect(usersTable).toContain('Turma')
+  })
+
+  it('formats the classroom filter label instead of exposing its id', () => {
+    expect(
+      formatClassroomFilterLabel('classroom-a', [
+        { id: 'classroom-a', name: 'Turma A', semester: '2026.2' },
+      ]),
+    ).toBe('Turma A · 2026.2')
   })
 })

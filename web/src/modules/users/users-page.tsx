@@ -9,6 +9,7 @@ import { isMockAPIEnabled } from "@/mocks/config";
 import { mockUsers } from "@/mocks/users";
 import { profileRoute } from "@/router/routes";
 import { useUser } from "@/stores/use-user";
+import type { ClassroomOption } from '@/types/classroom'
 import type { User } from "@/types/user";
 import { UserAnalyticsCards } from "./components/user-analytics-cards";
 import { CreateUserDialog } from "./dialogs/create-user-dialog";
@@ -16,6 +17,15 @@ import { useUserAnalytics } from "./use-user-analytics";
 import { UserActions } from "./user-actions";
 import { userColumns } from "./user-columns";
 import { cn } from "@/lib/utils";
+
+export function formatClassroomFilterLabel(
+  classroomId: string | null | undefined,
+  classrooms: ClassroomOption[],
+) {
+  if (!classroomId || classroomId === 'all') return 'Todas as turmas'
+  const classroom = classrooms.find(({ id }) => id === classroomId)
+  return classroom ? `${classroom.name} · ${classroom.semester}` : 'Todas as turmas'
+}
 
 export function UsersPage() {
   const navigate = useNavigate();
@@ -85,7 +95,7 @@ export function UsersPage() {
       cell: (listedUser) => (
         <span className="font-medium text-foreground">
           {listedUser.classroomId
-            ? classrooms.find((classroom) => classroom.id === listedUser.classroomId)?.name ?? "—"
+            ? formatClassroomFilterLabel(listedUser.classroomId, classrooms)
             : "—"}
         </span>
       ),
@@ -140,7 +150,21 @@ export function UsersPage() {
             placeholder="Buscar usuários…"
           />
         </label>
-        <Select value={classroomId} onValueChange={(value) => setClassroomId(value ?? 'all')}><SelectTrigger className='mt-3 max-w-md'><SelectValue placeholder='Todas as turmas' /></SelectTrigger><SelectContent><SelectItem value='all'>Todas as turmas</SelectItem>{classrooms.map((classroom) => <SelectItem key={classroom.id} value={classroom.id}>{classroom.name} · {classroom.semester}</SelectItem>)}</SelectContent></Select>
+        <Select value={classroomId} onValueChange={(value) => setClassroomId(value ?? 'all')}>
+          <SelectTrigger className='mt-3 max-w-md'>
+            <SelectValue>
+              {(value) => formatClassroomFilterLabel(value, classrooms)}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value='all'>Todas as turmas</SelectItem>
+            {classrooms.map((classroom) => (
+              <SelectItem key={classroom.id} value={classroom.id}>
+                {classroom.name} · {classroom.semester}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="px-4 py-5 md:px-6 lg:px-8">
