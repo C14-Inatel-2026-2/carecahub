@@ -7,46 +7,102 @@ if (process.env.NODE_ENV === 'test') {
   config({ quiet: true })
 }
 
-const envSchema = z.object({
-  // Server
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
-  ENV_SCOPE: z.enum(['local', 'development', 'test', 'production']).default('local'),
-  PORT: z.coerce.number().default(3030),
-  DOMAIN_URL: z.string().optional(),
-  WEB_URL: z.string().default('http://localhost:5173'),
-  API_URL: z.string().default('http://localhost:3030'),
-  LOCAL_UPLOAD_DIR: z.string().default('uploads'),
+const requiredAppSettings = [
+  'GITHUB_APP_ID',
+  'GITHUB_APP_CLIENT_ID',
+  'GITHUB_APP_CLIENT_SECRET',
+  'GITHUB_APP_PRIVATE_KEY',
+  'GITHUB_APP_WEBHOOK_SECRET',
+  'GITHUB_APP_INSTALLATION_ID',
+  'GITHUB_APP_CALLBACK_URL',
+] as const
 
-  // Storage
-  DATABASE_URL: z.string(),
-  CACHE_ADDR: z.string().default('redis://localhost:6379'),
+const githubId = z.string().regex(/^[1-9][0-9]*$/)
+const appCredential = z.string().trim().min(1)
 
-  // AWS
-  AWS_REGION: z.string().default('us-east-1'),
-  AWS_PUBLIC_BUCKET: z.string(),
-  AWS_PRIVATE_BUCKET: z.string(),
-  AWS_S3_ENDPOINT: z.url().optional(),
-  AWS_PUBLIC_BUCKET_URL: z.url().optional(),
-  AWS_ACCESS_KEY_ID: z.string().optional(),
-  AWS_SECRET_ACCESS_KEY: z.string().optional(),
+const envSchema = z
+  .object({
+    // Server
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
+    ENV_SCOPE: z.enum(['local', 'development', 'test', 'production']).default('local'),
+    PORT: z.coerce.number().default(3030),
+    DOMAIN_URL: z.string().optional(),
+    WEB_URL: z.string().default('http://localhost:5173'),
+    API_URL: z.string().default('http://localhost:3030'),
+    LOCAL_UPLOAD_DIR: z.string().default('uploads'),
 
-  // Security
-  API_SECRET: z.string(),
-  JWT_SECRET: z.string(),
+    // Storage
+    DATABASE_URL: z.string(),
+    CACHE_ADDR: z.string().default('redis://localhost:6379'),
 
-  // Mail
-  MAIL_ENABLED: z.stringbool().default(false),
-  MAIL_HOST: z.string(),
-  MAIL_PORT: z.coerce.number().default(587),
-  MAIL_USER: z.string(),
-  MAIL_PASS: z.string(),
-  MAIL_FROM: z.string().optional(),
+    // AWS
+    AWS_REGION: z.string().default('us-east-1'),
+    AWS_PUBLIC_BUCKET: z.string(),
+    AWS_PRIVATE_BUCKET: z.string(),
+    AWS_S3_ENDPOINT: z.url().optional(),
+    AWS_PUBLIC_BUCKET_URL: z.url().optional(),
+    AWS_ACCESS_KEY_ID: z.string().optional(),
+    AWS_SECRET_ACCESS_KEY: z.string().optional(),
 
-  // GitHub
-  GITHUB_BASE_URL: z.string().default('https://api.github.com'),
-  GITHUB_TOKEN: z.string(),
-  GITHUB_TIMEOUT: z.coerce.number().default(5000),
-})
+    // Security
+    API_SECRET: z.string(),
+    JWT_SECRET: z.string(),
+
+    // Mail
+    MAIL_ENABLED: z.stringbool().default(false),
+    MAIL_HOST: z.string(),
+    MAIL_PORT: z.coerce.number().default(587),
+    MAIL_USER: z.string(),
+    MAIL_PASS: z.string(),
+    MAIL_FROM: z.string().optional(),
+
+    // GitHub
+    GITHUB_BASE_URL: z.string().default('https://api.github.com'),
+    GITHUB_TIMEOUT: z.coerce.number().default(5000),
+    GITHUB_APP_ENABLED: z.stringbool({ truthy: ['true'], falsy: ['false'] }),
+    GITHUB_APP_ID: githubId.optional(),
+    GITHUB_APP_CLIENT_ID: appCredential.optional(),
+    GITHUB_APP_CLIENT_SECRET: appCredential.optional(),
+    GITHUB_APP_PRIVATE_KEY: appCredential.optional(),
+    GITHUB_APP_WEBHOOK_SECRET: appCredential.optional(),
+    GITHUB_APP_INSTALLATION_ID: githubId.optional(),
+    GITHUB_APP_CALLBACK_URL: z.url({ protocol: /^https?$/ }).optional(),
+  })
+  .superRefine((settings, ctx) => {
+    const { ENV_SCOPE: scope, GITHUB_APP_ENABLED: enabled } = settings
+
+    if (scope === 'production' && !enabled) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GITHUB_APP_ENABLED'],
+        message: 'Must be true in production',
+      })
+    }
+
+    if ((scope === 'local' || scope === 'test') && enabled) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GITHUB_APP_ENABLED'],
+        message: 'Must be false in local and test scopes',
+      })
+    }
+
+    if (enabled) {
+      for (const setting of requiredAppSettings) {
+        if (settings[setting] === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [setting],
+            message: 'Required when the GitHub App is enabled',
+          })
+        }
+      }
+    }
+  })
+
+export function parseEnv(input: unknown) {
+  return envSchema.safeParse(input)
+}
 
 const mockEnv: z.infer<typeof envSchema> = {
   // Server
@@ -83,11 +139,11 @@ const mockEnv: z.infer<typeof envSchema> = {
 
   // GitHub
   GITHUB_BASE_URL: 'https://api.github.com',
-  GITHUB_TOKEN: 'github-token',
   GITHUB_TIMEOUT: 5000,
+  GITHUB_APP_ENABLED: false,
 }
 
-const _env = envSchema.safeParse(process.env)
+const _env = parseEnv(process.env)
 
 if (!_env.success && process.env.NODE_ENV !== 'test') {
   console.error('🚧 Invalid environment variables', _env.error.format())
