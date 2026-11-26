@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { parseEnv } from './env'
 
@@ -13,13 +14,19 @@ const baseEnv = {
   MAIL_PASS: '',
 }
 
+const { privateKey } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+})
+
 const appEnv = {
   ENV_SCOPE: 'production',
   GITHUB_APP_ENABLED: 'true',
   GITHUB_APP_ID: '123',
   GITHUB_APP_CLIENT_ID: 'unused-test-value',
   GITHUB_APP_CLIENT_SECRET: 'unused-test-value',
-  GITHUB_APP_PRIVATE_KEY: 'unused-test-value',
+  GITHUB_APP_PRIVATE_KEY: privateKey,
   GITHUB_APP_WEBHOOK_SECRET: 'unused-test-value',
   GITHUB_APP_INSTALLATION_ID: '9007199254740999',
   GITHUB_APP_CALLBACK_URL: 'https://api.example.com/auth/github/callback',
@@ -42,6 +49,40 @@ describe('parseEnv GitHub App configuration', () => {
 
   it('rejects production configuration with a missing secret', () => {
     expect(parseEnv({ ...baseEnv, ...appEnv, GITHUB_APP_CLIENT_SECRET: undefined }).success).toBe(
+      false,
+    )
+  })
+
+  it('normalizes escaped PEM newlines before accepting the private key', () => {
+    const result = parseEnv({
+      ...baseEnv,
+      ...appEnv,
+      GITHUB_APP_PRIVATE_KEY: privateKey.replaceAll('\n', '\\n'),
+    })
+
+    expect(result.success && result.data.GITHUB_APP_PRIVATE_KEY === privateKey.trim()).toBe(true)
+  })
+
+  it('rejects malformed private key material with a fixed validation message', () => {
+    const result = parseEnv({
+      ...baseEnv,
+      ...appEnv,
+      GITHUB_APP_PRIVATE_KEY: 'malformed-test-key',
+    })
+
+    expect(result.success ? null : result.error.format().GITHUB_APP_PRIVATE_KEY?._errors).toEqual([
+      'Must be a valid RSA private key in PEM format',
+    ])
+  })
+
+  it('rejects a private key from another signing algorithm', () => {
+    const { privateKey: ecPrivateKey } = generateKeyPairSync('ec', {
+      namedCurve: 'prime256v1',
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+    })
+
+    expect(parseEnv({ ...baseEnv, ...appEnv, GITHUB_APP_PRIVATE_KEY: ecPrivateKey }).success).toBe(
       false,
     )
   })

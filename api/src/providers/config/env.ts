@@ -1,3 +1,4 @@
+import { createPrivateKey } from 'node:crypto'
 import { config } from 'dotenv'
 import z from 'zod'
 
@@ -19,6 +20,15 @@ const requiredAppSettings = [
 
 const githubId = z.string().regex(/^[1-9][0-9]*$/)
 const appCredential = z.string().trim().min(1)
+const appPrivateKey = z.string().transform((value) => value.replace(/\\r\\n|\\n/g, '\n').trim())
+
+function isRsaPrivateKey(pem: string): boolean {
+  try {
+    return createPrivateKey(pem).asymmetricKeyType === 'rsa'
+  } catch {
+    return false
+  }
+}
 
 const envSchema = z
   .object({
@@ -63,7 +73,7 @@ const envSchema = z
     GITHUB_APP_ID: githubId.optional(),
     GITHUB_APP_CLIENT_ID: appCredential.optional(),
     GITHUB_APP_CLIENT_SECRET: appCredential.optional(),
-    GITHUB_APP_PRIVATE_KEY: appCredential.optional(),
+    GITHUB_APP_PRIVATE_KEY: appPrivateKey.optional(),
     GITHUB_APP_WEBHOOK_SECRET: appCredential.optional(),
     GITHUB_APP_INSTALLATION_ID: githubId.optional(),
     GITHUB_APP_CALLBACK_URL: z.url({ protocol: /^https?$/ }).optional(),
@@ -96,6 +106,15 @@ const envSchema = z
             message: 'Required when the GitHub App is enabled',
           })
         }
+      }
+
+      const privateKey = settings.GITHUB_APP_PRIVATE_KEY
+      if (privateKey !== undefined && !isRsaPrivateKey(privateKey)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['GITHUB_APP_PRIVATE_KEY'],
+          message: 'Must be a valid RSA private key in PEM format',
+        })
       }
     }
   })
