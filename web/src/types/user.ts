@@ -127,6 +127,7 @@ export type User = {
   registration: number | null;
   githubName: string | null;
   classroom: string | null;
+  classroomId?: string | null;
   email: string;
   role: UserRole;
   status: UserStatus;

@@ -14,6 +14,7 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { writer } from '@/api/writer'
+import { useGet } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Card, CardContent } from '@/components/ui/card'
@@ -80,6 +81,8 @@ export function ActivityComposerPage() {
   const [submissionType, setSubmissionType] = useState<ActivitySubmissionType>('both')
   const [allowLateSubmissions, setAllowLateSubmissions] = useState(false)
   const [attachments, setAttachments] = useState<File[]>([])
+  const [classroomIds, setClassroomIds] = useState<string[]>([])
+  const { data: classrooms = [] } = useGet('/classrooms/registration-options')
   const [publishing, setPublishing] = useState(false)
   const attachmentInputRef = useRef<HTMLInputElement>(null)
   const dueAt = dueDate && dueTime ? `${dueDate}T${dueTime}` : ''
@@ -92,7 +95,7 @@ export function ActivityComposerPage() {
   }
 
   async function publish() {
-    if (!title.trim() || !description.trim() || !dueAt)
+    if (!title.trim() || !description.trim() || !dueAt || classroomIds.length === 0)
       return toast.error('Preencha título, instruções e prazo.')
     setPublishing(true)
     const attachmentIds: string[] = []
@@ -117,6 +120,7 @@ export function ActivityComposerPage() {
         submissionType,
         allowLateSubmissions,
         attachmentIds,
+        classroomIds,
       },
       silent: true,
     })
@@ -211,6 +215,7 @@ export function ActivityComposerPage() {
           </div>
         </section>
         <aside className='space-y-4'>
+          <div className='rounded-lg border p-4'><p className='mb-3 text-sm font-medium'>Turmas destinatárias</p><div className='grid gap-2'>{classrooms.map((classroom) => <label key={classroom.id} className='flex items-center gap-2 text-sm'><Checkbox checked={classroomIds.includes(classroom.id)} onCheckedChange={(checked) => setClassroomIds((current) => checked ? [...current, classroom.id] : current.filter((id) => id !== classroom.id))} />{classroom.name} · {classroom.semester}</label>)}</div></div>
           <div>
             <div className='grid gap-4'>
               <div className='grid grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-3'>

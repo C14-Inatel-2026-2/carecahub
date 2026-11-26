@@ -42,6 +42,7 @@ export function ActivityFormDialog({
           allowLateSubmissions: activity.allowLateSubmissions,
           submissionType: activity.submissionType,
           attachmentIds: [],
+          classroomIds: [],
         }
       : {
           title: '',
@@ -50,6 +51,7 @@ export function ActivityFormDialog({
           allowLateSubmissions: false,
           submissionType: 'both',
           attachmentIds: [],
+          classroomIds: [],
         },
   })
   async function submit(values: ActivityFormRequest) {

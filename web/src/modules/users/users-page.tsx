@@ -1,9 +1,10 @@
 import { Search, Users } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useList } from "@/api";
+import { useGet, useList } from "@/api";
 import { type ColumnDef, DataTable } from "@/components/data-table";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { isMockAPIEnabled } from "@/mocks/config";
 import { mockUsers } from "@/mocks/users";
 import { profileRoute } from "@/router/routes";
@@ -20,6 +21,8 @@ export function UsersPage() {
   const navigate = useNavigate();
   const user = useUser((state) => state.user);
   const isAdmin = user?.role === "admin";
+  const [classroomId, setClassroomId] = useState<string>('all')
+  const { data: classrooms = [] } = useGet('/classrooms/registration-options')
 
   const getVisibleRoles = (role: User["role"] | undefined) => {
     switch (role) {
@@ -51,11 +54,11 @@ export function UsersPage() {
     mutate: mutateUserAnalytics,
   } = useUserAnalytics(isAdmin);
 
-  const users = isMockAPIEnabled
+  const users = (isMockAPIEnabled
     ? mockUsers.filter((mockUser) =>
         getVisibleRoles(user?.role).includes(mockUser.role),
       )
-    : apiUsers;
+    : apiUsers).filter((listedUser) => classroomId === 'all' || ('classroomId' in listedUser && listedUser.classroomId === classroomId));
   const isLoadingUsers = isMockAPIEnabled ? false : isLoadingApiUsers;
   const refreshUsers = () => {
     if (!isMockAPIEnabled) void mutate();
@@ -135,6 +138,7 @@ export function UsersPage() {
             placeholder="Buscar usuários…"
           />
         </label>
+        <Select value={classroomId} onValueChange={(value) => setClassroomId(value ?? 'all')}><SelectTrigger className='mt-3 max-w-md'><SelectValue placeholder='Todas as turmas' /></SelectTrigger><SelectContent><SelectItem value='all'>Todas as turmas</SelectItem>{classrooms.map((classroom) => <SelectItem key={classroom.id} value={classroom.id}>{classroom.name} · {classroom.semester}</SelectItem>)}</SelectContent></Select>
       </div>
 
       <div className="px-4 py-5 md:px-6 lg:px-8">

@@ -1,5 +1,6 @@
 import {
   activities,
+  activityClassrooms,
   activityAttachments,
   activityEvaluations,
   activityGroups,
@@ -12,6 +13,7 @@ import {
   projects,
   repositories,
   users,
+  classrooms,
 } from '@db'
 import { Injectable } from '@nestjs/common'
 import { and, desc, eq, ilike, inArray, isNull } from 'drizzle-orm'
@@ -80,7 +82,11 @@ export class ActivityService implements IActivityService {
       const audience = await tx
         .select({ id: groups.id })
         .from(groups)
-        .where(isNull(groups.deletedAt))
+        .where(and(isNull(groups.deletedAt), input.classroomIds.length ? inArray(groups.classroomId, input.classroomIds) : undefined))
+      if (input.classroomIds.length) {
+        const activeClassrooms = await tx.select({ id: classrooms.id }).from(classrooms).where(and(inArray(classrooms.id, input.classroomIds), isNull(classrooms.archivedAt)))
+        if (activeClassrooms.length !== new Set(input.classroomIds).size) return { ok: false as const, errKey: ErrKeys.invalidPayload }
+      }
       if (audience.length === 0) return { ok: false as const, errKey: ErrKeys.invalidPayload }
 
       if (input.attachmentIds.length > 0) {
@@ -116,6 +122,8 @@ export class ActivityService implements IActivityService {
           groupId: group.id,
         })),
       )
+      if (input.classroomIds.length)
+        await tx.insert(activityClassrooms).values(input.classroomIds.map((classroomId) => ({ activityId: activity.id, classroomId })))
       if (input.attachmentIds.length)
         await tx.insert(activityAttachments).values(
           input.attachmentIds.map((fileId) => ({
