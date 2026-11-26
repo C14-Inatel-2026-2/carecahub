@@ -245,6 +245,51 @@ describe('RepositoryService.upsert', () => {
     expect(insert).not.toHaveBeenCalled()
   })
 
+  it('does not move a repository after its source project is removed during the lookup', async () => {
+    const set = vi.spyOn(QueryResult.prototype, 'set')
+    const destinationId = '845ba72f-d62d-4d01-944a-abd6e042bd1c'
+    const destinationGroupId = '2a6808e3-ee22-478c-a704-3ba1c1a6cd03'
+    const admin: UserMetadata = { userId: 'admin-id', name: 'Admin', role: 'admin' }
+    const url = 'https://github.com/acme/moved'
+    const results: unknown[] = [
+      [{ ...repositoryRecord, githubRepositoryId: 123n }],
+      [{ id: destinationId, groupId: destinationGroupId }],
+      [{ id: ownerId, groupId: destinationGroupId, status: 'active' }],
+      [],
+    ]
+    const getInstalledRepository = vi.fn(async () => {
+      // The source project was soft-deleted during the lookup. Only the destination can be locked.
+      results.push(
+        [{ id: destinationId }],
+        [{ id: repositoryId }],
+        [
+          {
+            ...repositoryRecord,
+            projectId: destinationId,
+            project: {
+              ...repositoryRecord.project,
+              id: destinationId,
+              groupId: destinationGroupId,
+            },
+            url,
+            githubRepositoryId: 456n,
+          },
+        ],
+      )
+      return { id: '456' }
+    })
+    const service = createService(results, { ...githubDefaults, getInstalledRepository })
+
+    await expect(
+      service.upsert({ ...input, id: repositoryId, projectId: destinationId, url }, admin),
+    ).resolves.toEqual({
+      ok: false,
+      errKey: ErrKeys.notFound,
+    })
+    expect(getInstalledRepository).toHaveBeenCalledWith(url)
+    expect(set).not.toHaveBeenCalled()
+  })
+
   it('rejects an owner that is not an active member of the project group', async () => {
     const service = createService([
       [{ id: projectId, groupId }],

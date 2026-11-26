@@ -1,6 +1,6 @@
 import { groups, projects, repositories, users } from '@db'
 import { Injectable } from '@nestjs/common'
-import { and, count, DrizzleQueryError, desc, eq, ilike, isNull, ne } from 'drizzle-orm'
+import { and, count, DrizzleQueryError, desc, eq, ilike, inArray, isNull, ne } from 'drizzle-orm'
 import { userPublicColumns } from '@/drizzle/schema/entities'
 import { DrizzleService, type DrizzleTransactionClient } from '@/providers/database/drizzle.service'
 import { GitHubService } from '@/providers/github/github.service'
@@ -73,7 +73,7 @@ export class RepositoryService implements IRepositoryService {
 
     const githubRepositoryId = await this.getGitHubRepositoryId(input.url)
     const created = await this.database.db.transaction(async (tx) => {
-      if (!(await this.lockActiveProject(tx, input.projectId))) return undefined
+      if (!(await this.lockActiveProjects(tx, input.projectId))) return undefined
       const [repository] = await tx
         .insert(repositories)
         .values({
@@ -120,12 +120,13 @@ export class RepositoryService implements IRepositoryService {
       return { ok: false, errKey: ErrKeys.alreadyExists }
     }
 
+    const sourceProjectId = current.projectId
     const changedUrl =
       input.url === current.url
         ? {}
         : { url: input.url, githubRepositoryId: await this.getGitHubRepositoryId(input.url) }
     const updated = await this.database.db.transaction(async (tx) => {
-      if (!(await this.lockActiveProject(tx, input.projectId))) return undefined
+      if (!(await this.lockActiveProjects(tx, sourceProjectId, targetProject.id))) return undefined
       const [repository] = await tx
         .update(repositories)
         .set({
@@ -134,7 +135,13 @@ export class RepositoryService implements IRepositoryService {
           projectId: input.projectId,
           updatedAt: new Date(),
         })
-        .where(and(eq(repositories.id, input.id), isNull(repositories.deletedAt)))
+        .where(
+          and(
+            eq(repositories.id, input.id),
+            eq(repositories.projectId, sourceProjectId),
+            isNull(repositories.deletedAt),
+          ),
+        )
         .returning({ id: repositories.id })
       return repository
     })
@@ -266,16 +273,18 @@ export class RepositoryService implements IRepositoryService {
     return project
   }
 
-  private async lockActiveProject(
+  private async lockActiveProjects(
     tx: DrizzleTransactionClient,
-    projectId: string,
+    ...projectIds: string[]
   ): Promise<boolean> {
-    const [project] = await tx
+    const ids = [...new Set(projectIds)]
+    const activeProjects = await tx
       .select({ id: projects.id })
       .from(projects)
-      .where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
+      .where(and(inArray(projects.id, ids), isNull(projects.deletedAt)))
+      .orderBy(projects.id)
       .for('share')
-    return Boolean(project)
+    return activeProjects.length === ids.length
   }
 
   private async isValidOwner(ownerId: string, groupId: string): Promise<boolean> {
