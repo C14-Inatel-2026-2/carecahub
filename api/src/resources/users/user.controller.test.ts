@@ -22,9 +22,9 @@ describe('UsersController', () => {
   })
 
   it('delegates getAnalytics to the service with the requester', async () => {
-    await controller.getAnalytics(admin)
+    await controller.getAnalytics(admin, undefined)
 
-    assert.deepStrictEqual(getAnalytics.mock.calls[0], [admin])
+    assert.deepStrictEqual(getAnalytics.mock.calls[0], [admin, undefined])
   })
 
   it('declares the analytics route before the dynamic :id route', () => {

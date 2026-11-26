@@ -29,8 +29,8 @@ export class UsersController {
   @Get('analytics')
   @Roles(['admin'])
   @ApiResponse({ type: GetUserAnalyticsDto })
-  getAnalytics(@User() requester: UserMetadata) {
-    return this.usersService.getAnalytics(requester)
+  getAnalytics(@User() requester: UserMetadata, @Query() query?: GetUserQueryDto) {
+    return this.usersService.getAnalytics(requester, query?.classroomId)
   }
 
   @Get(':id')

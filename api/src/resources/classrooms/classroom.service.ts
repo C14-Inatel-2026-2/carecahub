@@ -1,4 +1,4 @@
-import { activityGroups, activitySubmissions, classrooms, groups, projects, repositories, users } from '@db'
+import { activities, activityClassrooms, activitySubmissions, classrooms, groups, projects, repositories, users } from '@db'
 import { Injectable } from '@nestjs/common'
 import { and, asc, count, eq, isNotNull, isNull } from 'drizzle-orm'
 import { DrizzleService } from '@/providers/database/drizzle.service'
@@ -96,12 +96,22 @@ export class ClassroomService {
         this.database.db.select({ count: count() }).from(users).where(and(eq(users.classroomId, row.id), isNull(users.deletedAt))),
         this.database.db.select({ count: count() }).from(groups).where(classroomFilter),
         this.database.db.select({ count: count() }).from(projects).innerJoin(groups, eq(projects.groupId, groups.id)).where(and(classroomFilter, isNull(projects.deletedAt))),
-        this.database.db.select({ count: count() }).from(activityGroups).innerJoin(groups, eq(activityGroups.groupId, groups.id)).where(classroomFilter),
+        this.database.db
+          .select({ count: count() })
+          .from(activityClassrooms)
+          .innerJoin(activities, eq(activityClassrooms.activityId, activities.id))
+          .where(
+            and(
+              eq(activityClassrooms.classroomId, row.id),
+              isNull(activities.deletedAt),
+              isNull(activities.archivedAt),
+            ),
+          ),
         this.database.db.select({ count: count() }).from(activitySubmissions).innerJoin(groups, eq(activitySubmissions.groupId, groups.id)).where(and(classroomFilter, isNull(activitySubmissions.invalidatedAt))),
         this.database.db.select({ url: repositories.url }).from(repositories).innerJoin(projects, eq(repositories.projectId, projects.id)).innerJoin(groups, eq(projects.groupId, groups.id)).where(and(classroomFilter, isNull(projects.deletedAt), isNull(repositories.deletedAt))),
       ])
     const commitResults = await Promise.all(repositoryRows.map((repository) => this.gitHubService.getRepositoryFromUrl(repository.url)))
-    const audience = Number(audienceRows[0]?.count ?? 0)
+    const audience = Number(audienceRows[0]?.count ?? 0) * Number(groupRows[0]?.count ?? 0)
     const submissions = Number(submissionRows[0]?.count ?? 0)
     return {
       id: row.id,

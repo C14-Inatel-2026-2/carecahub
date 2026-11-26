@@ -9,6 +9,7 @@ import { UsersPage } from './users-page'
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   useList: vi.fn(),
+  useGet: vi.fn(),
   user: {
     id: 'admin-1',
     name: 'Admin',
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   } as LoggedUser,
 }))
 
-vi.mock('@/api', () => ({ useList: mocks.useList }))
+vi.mock('@/api', () => ({ useList: mocks.useList, useGet: mocks.useGet }))
 vi.mock('@/mocks/config', () => ({ isMockAPIEnabled: false }))
 vi.mock('@/stores/use-user', () => ({
   useUser: (selector: (state: { user: LoggedUser }) => unknown) => selector({ user: mocks.user }),
@@ -57,6 +58,7 @@ describe('users and mentors tables', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.useList.mockReturnValue({ data: [user], isLoading: false, mutate: mocks.mutate })
+    mocks.useGet.mockReturnValue({ data: [] })
   })
 
   it('renders the common user details in both tables', () => {

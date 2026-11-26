@@ -91,6 +91,7 @@ export class UsersService implements IUsersService {
             ilike(users.githubName, `%${query.search}%`),
           )
         : undefined,
+      query.classroomId ? eq(users.classroomId, query.classroomId) : undefined,
     )
     const [userRows, totalCount] = await Promise.all([
       this.database.db
@@ -194,7 +195,7 @@ export class UsersService implements IUsersService {
     return { ok: true, ...GetUserDto.toDto(user as GetUserDtoRecord) }
   }
 
-  async getAnalytics(requester: UserMetadata): Promise<UserAnalyticsOutput> {
+  async getAnalytics(requester: UserMetadata, classroomId?: string): Promise<UserAnalyticsOutput> {
     if (!this.canManage(requester)) {
       return { ok: false, errKey: ErrKeys.forbidden }
     }
@@ -202,7 +203,13 @@ export class UsersService implements IUsersService {
     const rows = await this.database.db
       .select({ role: users.role, count: count() })
       .from(users)
-      .where(and(isNull(users.deletedAt), ne(users.status, 'deleted')))
+      .where(
+        and(
+          isNull(users.deletedAt),
+          ne(users.status, 'deleted'),
+          classroomId ? eq(users.classroomId, classroomId) : undefined,
+        ),
+      )
       .groupBy(users.role)
 
     const counts: Record<UserRole, number> = {

@@ -43,7 +43,7 @@ export function UsersPage() {
     mutate,
   } = useList({
     endpoint: "/users",
-    params: { take: 100, roles: getVisibleRoles(user?.role) },
+    params: { take: 100, roles: getVisibleRoles(user?.role), classroomId: classroomId === 'all' ? undefined : classroomId },
     disabled: isMockAPIEnabled || !user || user.role === "student",
   });
 
@@ -52,7 +52,7 @@ export function UsersPage() {
     error: userAnalyticsError,
     isLoading: isLoadingUserAnalytics,
     mutate: mutateUserAnalytics,
-  } = useUserAnalytics(isAdmin);
+  } = useUserAnalytics(isAdmin, classroomId === 'all' ? undefined : classroomId);
 
   const users = (isMockAPIEnabled
     ? mockUsers.filter((mockUser) =>
@@ -80,11 +80,13 @@ export function UsersPage() {
     },
     {
       header: "Turma",
-      accessorKey: "classroom",
+      accessorKey: "classroomId",
       sortable: true,
       cell: (listedUser) => (
         <span className="font-medium text-foreground">
-          {listedUser.classroom || "—"}
+          {listedUser.classroomId
+            ? classrooms.find((classroom) => classroom.id === listedUser.classroomId)?.name ?? "—"
+            : "—"}
         </span>
       ),
     },

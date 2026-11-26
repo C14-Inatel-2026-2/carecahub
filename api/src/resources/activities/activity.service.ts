@@ -87,7 +87,8 @@ export class ActivityService implements IActivityService {
         const activeClassrooms = await tx.select({ id: classrooms.id }).from(classrooms).where(and(inArray(classrooms.id, input.classroomIds), isNull(classrooms.archivedAt)))
         if (activeClassrooms.length !== new Set(input.classroomIds).size) return { ok: false as const, errKey: ErrKeys.invalidPayload }
       }
-      if (audience.length === 0) return { ok: false as const, errKey: ErrKeys.invalidPayload }
+      if (audience.length === 0 && input.classroomIds.length === 0)
+        return { ok: false as const, errKey: ErrKeys.invalidPayload }
 
       if (input.attachmentIds.length > 0) {
         const files = await tx
@@ -158,9 +159,9 @@ export class ActivityService implements IActivityService {
   }
 
   async findAll(query: ActivityQueryDto, requester: UserMetadata): Promise<ListActivityOutput> {
-    const groupId =
-      requester.role === 'student' ? await this.findRequesterGroupId(requester.userId) : undefined
-    if (requester.role === 'student' && !groupId) return { ok: true, totalCount: 0, data: [] }
+    const student = requester.role === 'student' ? await this.findStudentContext(requester.userId) : undefined
+    const groupId = student?.groupId
+    if (requester.role === 'student' && !student?.classroomId && !groupId) return { ok: true, totalCount: 0, data: [] }
     const where = and(
       isNull(activities.deletedAt),
       query.includeArchived && requester.role !== 'student'
@@ -175,7 +176,7 @@ export class ActivityService implements IActivityService {
       .orderBy(desc(activities.dueAt))
       .offset(query.skip)
       .limit(query.take)
-    const visible = groupId ? await this.filterAudience(rows, groupId) : rows
+    const visible = student?.classroomId ? await this.filterClassroomAudience(rows, student.classroomId) : groupId ? await this.filterAudience(rows, groupId) : rows
     const submissionsByActivity = new Map<string, { id: string; submittedAt: Date; isLate: boolean }>()
     if (groupId && visible.length) {
       const submissions = await this.database.db
@@ -224,13 +225,16 @@ export class ActivityService implements IActivityService {
       .where(and(eq(activities.id, id), isNull(activities.deletedAt)))
     if (!activity) return { ok: false, errKey: ErrKeys.notFound }
     if (requester.role === 'student') {
-      const groupId = await this.findRequesterGroupId(requester.userId)
-      if (!groupId || !(await this.isAudienceMember(id, groupId)))
+      const student = await this.findStudentContext(requester.userId)
+      if (
+        !student ||
+        !(
+          (student.classroomId && (await this.isClassroomAudience(id, student.classroomId))) ||
+          (student.groupId && (await this.isAudienceMember(id, student.groupId)))
+        )
+      )
         return { ok: false, errKey: ErrKeys.forbidden }
-      await this.database.db
-        .insert(activityViews)
-        .values({ activityId: id, groupId, userId: requester.userId })
-        .onConflictDoNothing()
+      if (student.groupId) await this.database.db.insert(activityViews).values({ activityId: id, groupId: student.groupId, userId: requester.userId }).onConflictDoNothing()
     }
     return { ok: true, ...(await this.toDetailDto(activity)) }
   }
@@ -359,7 +363,7 @@ export class ActivityService implements IActivityService {
     if (requester.role !== 'student') return { ok: false, errKey: ErrKeys.forbidden }
     return this.database.db.transaction(async (tx) => {
       const [user] = await tx
-        .select({ groupId: users.groupId })
+        .select({ groupId: users.groupId, classroomId: users.classroomId })
         .from(users)
         .where(
           and(eq(users.id, requester.userId), eq(users.status, 'active'), isNull(users.deletedAt)),
@@ -376,7 +380,7 @@ export class ActivityService implements IActivityService {
             isNull(activities.archivedAt),
           ),
         )
-      if (!activity || !(await this.isAudienceMember(activityId, user.groupId)))
+      if (!activity || !(await this.isGroupAudience(activityId, user.groupId, user.classroomId)))
         return { ok: false as const, errKey: ErrKeys.forbidden }
       const now = new Date()
       const isLate = now > activity.dueAt
@@ -561,8 +565,8 @@ export class ActivityService implements IActivityService {
       .where(and(eq(activities.id, id), isNull(activities.deletedAt)))
     if (!activity) return { ok: false, errKey: ErrKeys.notFound }
     if (requester.role === 'student') {
-      const groupId = await this.findRequesterGroupId(requester.userId)
-      if (!groupId || !(await this.isAudienceMember(id, groupId)))
+      const student = await this.findStudentContext(requester.userId)
+      if (!student || !(await this.isStudentAudience(id, student)))
         return { ok: false, errKey: ErrKeys.forbidden }
     }
     const [attachment] = await this.database.db
@@ -591,8 +595,9 @@ export class ActivityService implements IActivityService {
   ): Promise<ListSubmissionOutput> {
     let groupId: string | undefined
     if (requester.role === 'student') {
-      groupId = await this.findRequesterGroupId(requester.userId)
-      if (!groupId || !(await this.isAudienceMember(activityId, groupId)))
+      const student = await this.findStudentContext(requester.userId)
+      groupId = student?.groupId
+      if (!student || !groupId || !(await this.isStudentAudience(activityId, student)))
         return { ok: false, errKey: ErrKeys.forbidden }
     }
     return { ok: true, data: await this.findSubmissionsForGroup(activityId, groupId) }
@@ -613,9 +618,9 @@ export class ActivityService implements IActivityService {
 
     const groupResult = await this.groupService.findOne(groupId)
     if (!groupResult.ok) return groupResult
-    if (!(await this.isAudienceMember(activityId, groupId)))
-      return { ok: false, errKey: ErrKeys.forbidden }
     const { ok: _ok, ...group } = groupResult
+    if (!(await this.isGroupAudience(activityId, groupId, group.classroomId)))
+      return { ok: false, errKey: ErrKeys.forbidden }
     const [viewers, submissions] = await Promise.all([
       this.database.db
         .select({ id: users.id, name: users.name })
@@ -816,15 +821,21 @@ export class ActivityService implements IActivityService {
       .from(activities)
       .where(and(eq(activities.id, activityId), isNull(activities.deletedAt)))
     if (!activity) return { ok: false, errKey: ErrKeys.notFound }
-    const audience = await this.database.db
-      .select({
-        groupId: groups.id,
-      })
-      .from(activityGroups)
-      .innerJoin(groups, eq(activityGroups.groupId, groups.id))
-      .where(eq(activityGroups.activityId, activityId))
+    const [groupAudience, classroomAudience] = await Promise.all([
+      this.database.db
+        .select({ groupId: groups.id })
+        .from(activityGroups)
+        .innerJoin(groups, eq(activityGroups.groupId, groups.id))
+        .where(and(eq(activityGroups.activityId, activityId), isNull(groups.deletedAt))),
+      this.database.db
+        .select({ groupId: groups.id })
+        .from(activityClassrooms)
+        .innerJoin(groups, eq(activityClassrooms.classroomId, groups.classroomId))
+        .where(and(eq(activityClassrooms.activityId, activityId), isNull(groups.deletedAt))),
+    ])
+    const audience = [...new Set([...groupAudience, ...classroomAudience].map(({ groupId }) => groupId))]
     const [groupResults, views, submissions] = await Promise.all([
-      Promise.all(audience.map(({ groupId }) => this.groupService.findOne(groupId))),
+      Promise.all(audience.map((groupId) => this.groupService.findOne(groupId))),
       this.database.db
         .select({ groupId: activityViews.groupId, name: users.name })
         .from(activityViews)
@@ -926,6 +937,44 @@ export class ActivityService implements IActivityService {
       .from(users)
       .where(and(eq(users.id, userId), eq(users.status, 'active'), isNull(users.deletedAt)))
     return user?.groupId ?? undefined
+  }
+
+  private async findStudentContext(userId: string) {
+    const [user] = await this.database.db.select({ groupId: users.groupId, classroomId: users.classroomId }).from(users).where(and(eq(users.id, userId), eq(users.status, 'active'), isNull(users.deletedAt)))
+    return user
+  }
+
+  private async isClassroomAudience(activityId: string, classroomId: string) {
+    const [row] = await this.database.db.select({ id: activityClassrooms.id }).from(activityClassrooms).where(and(eq(activityClassrooms.activityId, activityId), eq(activityClassrooms.classroomId, classroomId)))
+    return Boolean(row)
+  }
+
+  private async isStudentAudience(
+    activityId: string,
+    student: { groupId: string | null; classroomId: string | null },
+  ) {
+    return Boolean(
+      (student.classroomId && (await this.isClassroomAudience(activityId, student.classroomId))) ||
+        (student.groupId && (await this.isAudienceMember(activityId, student.groupId))),
+    )
+  }
+
+  private async isGroupAudience(
+    activityId: string,
+    groupId: string,
+    classroomId?: string | null,
+  ) {
+    return Boolean(
+      (await this.isAudienceMember(activityId, groupId)) ||
+        (classroomId && (await this.isClassroomAudience(activityId, classroomId))),
+    )
+  }
+
+  private async filterClassroomAudience<T extends { id: string }>(rows: T[], classroomId: string) {
+    if (!rows.length) return []
+    const audience = await this.database.db.select({ activityId: activityClassrooms.activityId }).from(activityClassrooms).where(and(eq(activityClassrooms.classroomId, classroomId), inArray(activityClassrooms.activityId, rows.map((activity) => activity.id))))
+    const ids = new Set(audience.map((row) => row.activityId))
+    return rows.filter((activity) => ids.has(activity.id))
   }
 
   private async isAudienceMember(activityId: string, groupId: string) {

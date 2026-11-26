@@ -352,6 +352,7 @@ describe('ActivityService.getPipeline', () => {
         [{ groupId }],
         [],
         [],
+        [],
       ],
       { findOne: async () => ({ ok: true, ...group }) },
     )
