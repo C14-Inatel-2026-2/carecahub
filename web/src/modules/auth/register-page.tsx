@@ -4,17 +4,24 @@ import { useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { writer } from "@/api/writer";
-import { useGet } from '@/api'
+import { useGet } from "@/api";
 import { FormSchemaProvider } from "@/components/form-fields/form-schema";
 import { LabeledInput } from "@/components/form-fields/labeled-input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FieldError, FieldGroup } from "@/components/ui/field";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useIsMobile } from "@/lib/use-mobile";
 import { appRoutes } from "@/router/routes";
 import { useUser } from "@/stores/use-user";
 import { registerSchema } from "@/types/auth";
+import type { ClassroomOption } from "@/types/classroom";
 
 export const registrationConfirmationSchema = z.object({
   code: z.string().regex(/^\d{6}$/, "Informe o código de 6 dígitos."),
@@ -22,6 +29,14 @@ export const registrationConfirmationSchema = z.object({
 
 type RegisterFormInput = z.input<typeof registerSchema>;
 type RegisterFormValues = z.output<typeof registerSchema>;
+
+export function formatSelectedClassroom(
+  classroomId: string | null | undefined,
+  classrooms: ClassroomOption[],
+) {
+  const classroom = classrooms.find(({ id }) => id === classroomId);
+  return classroom ? `${classroom.name} · ${classroom.semester}` : "Selecione";
+}
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -42,7 +57,9 @@ export function RegisterPage() {
       passwordConfirmation: "",
     },
   });
-  const { data: classroomOptions = [] } = useGet('/classrooms/registration-options')
+  const { data: classroomOptions = [] } = useGet(
+    "/classrooms/registration-options",
+  );
   const [password, passwordConfirmation] = useWatch({
     control: form.control,
     name: ["password", "passwordConfirmation"],
@@ -247,12 +264,47 @@ export function RegisterPage() {
                     </div>
                     <div className="w-[30%]">
                       <div className="grid gap-2">
-                        <label htmlFor="register-classroom" className="text-sm font-medium">Turma <span className="text-destructive">*</span></label>
-                        <Select value={form.watch('classroomId') ?? ''} onValueChange={(value) => { if (value) form.setValue('classroomId', value, { shouldValidate: true }) }}>
-                          <SelectTrigger id="register-classroom" className="h-10"><SelectValue placeholder="Selecione" /></SelectTrigger>
-                          <SelectContent>{classroomOptions.map((classroom) => <SelectItem key={classroom.id} value={classroom.id}>{classroom.name} · {classroom.semester}</SelectItem>)}</SelectContent>
+                        <label
+                          htmlFor="register-classroom"
+                          className="text-sm font-medium"
+                        >
+                          Turma <span className="text-destructive">*</span>
+                        </label>
+                        <Select
+                          value={form.watch("classroomId") ?? ""}
+                          onValueChange={(value) => {
+                            if (value)
+                              form.setValue("classroomId", value, {
+                                shouldValidate: true,
+                              });
+                          }}
+                        >
+                          <SelectTrigger
+                            id="register-classroom"
+                            className="h-10 w-full"
+                          >
+                            <SelectValue>
+                              {(value) =>
+                                formatSelectedClassroom(value, classroomOptions)
+                              }
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {classroomOptions.map((classroom) => (
+                              <SelectItem
+                                key={classroom.id}
+                                value={classroom.id}
+                              >
+                                {classroom.name} · {classroom.semester}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
                         </Select>
-                        {form.formState.errors.classroomId && <FieldError errors={[form.formState.errors.classroomId]} />}
+                        {form.formState.errors.classroomId && (
+                          <FieldError
+                            errors={[form.formState.errors.classroomId]}
+                          />
+                        )}
                       </div>
                     </div>
                   </div>
