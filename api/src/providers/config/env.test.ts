@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto'
+import { createPrivateKey, generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { parseEnv } from './env'
 
@@ -85,6 +85,30 @@ describe('parseEnv GitHub App configuration', () => {
     expect(parseEnv({ ...baseEnv, ...appEnv, GITHUB_APP_PRIVATE_KEY: ecPrivateKey }).success).toBe(
       false,
     )
+  })
+
+  it('rejects an RSA private key whose modulus cannot sign a SHA-256 digest', () => {
+    // This textbook RSA key uses primes 61 and 53, so it parses with a 12-bit modulus.
+    const undersizedKey = createPrivateKey({
+      format: 'jwk',
+      key: {
+        kty: 'RSA',
+        n: 'DKE',
+        e: 'EQ',
+        d: 'CsE',
+        p: 'PQ',
+        q: 'NQ',
+        dp: 'NQ',
+        dq: 'MQ',
+        qi: 'Jg',
+      },
+    }).export({ type: 'pkcs1', format: 'pem' })
+
+    const result = parseEnv({ ...baseEnv, ...appEnv, GITHUB_APP_PRIVATE_KEY: undersizedKey })
+
+    expect(result.success ? null : result.error.format().GITHUB_APP_PRIVATE_KEY?._errors).toEqual([
+      'Must be a valid RSA private key in PEM format',
+    ])
   })
 
   it.each(['local', 'test'])(

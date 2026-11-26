@@ -1,4 +1,4 @@
-import { createPrivateKey } from 'node:crypto'
+import { constants, createPrivateKey, sign } from 'node:crypto'
 import { config } from 'dotenv'
 import z from 'zod'
 
@@ -22,9 +22,13 @@ const githubId = z.string().regex(/^[1-9][0-9]*$/)
 const appCredential = z.string().trim().min(1)
 const appPrivateKey = z.string().transform((value) => value.replace(/\\r\\n|\\n/g, '\n').trim())
 
-function isRsaPrivateKey(pem: string): boolean {
+function canSignWithRsaPrivateKey(pem: string): boolean {
   try {
-    return createPrivateKey(pem).asymmetricKeyType === 'rsa'
+    const key = createPrivateKey(pem)
+    if (key.asymmetricKeyType !== 'rsa') return false
+
+    sign('RSA-SHA256', Buffer.alloc(0), { key, padding: constants.RSA_PKCS1_PADDING })
+    return true
   } catch {
     return false
   }
@@ -109,7 +113,7 @@ const envSchema = z
       }
 
       const privateKey = settings.GITHUB_APP_PRIVATE_KEY
-      if (privateKey !== undefined && !isRsaPrivateKey(privateKey)) {
+      if (privateKey !== undefined && !canSignWithRsaPrivateKey(privateKey)) {
         ctx.addIssue({
           code: 'custom',
           path: ['GITHUB_APP_PRIVATE_KEY'],
