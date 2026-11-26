@@ -1,6 +1,6 @@
 import "dotenv/config";
 
-import { groups, projects, repositories, users } from "@db";
+import { classrooms, groups, projects, repositories, users } from "@db";
 import { inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -28,6 +28,8 @@ const seedIds = {
   admin: "00000000-0000-4000-8000-000000000001",
 
   teacher1: "00000000-0000-4000-8000-000000000040",
+  classroomA: "00000000-0000-4000-8000-000000000041",
+  classroomB: "00000000-0000-4000-8000-000000000042",
 
   student1: "00000000-0000-4000-8000-000000000002",
   student2: "00000000-0000-4000-8000-000000000003",
@@ -73,7 +75,12 @@ const seedIds = {
   repository6: "00000000-0000-4000-8000-000000000039",
 } as const;
 
-const studentsSeed = [
+export const seedClassrooms = [
+  { id: seedIds.classroomA, name: "A", semester: "2026.2" },
+  { id: seedIds.classroomB, name: "B", semester: "2026.2" },
+] as const;
+
+const studentProfiles = [
   {
     id: seedIds.student1,
     name: "Felipe Soares",
@@ -221,13 +228,18 @@ const studentsSeed = [
   },
 ] as const;
 
+export const studentsSeed = studentProfiles.map(({ classroom, ...student }) => ({
+  ...student,
+  classroomId: classroom === "A" ? seedIds.classroomA : seedIds.classroomB,
+}));
+
 const mentorsSeed = [
   {
     id: seedIds.mentor1,
     name: "Monitor Gabriel",
     registration: 201,
     githubName: "monitor-gabriel",
-    classroom: null,
+    classroomId: null,
     email: "monitor.gabriel@carecahub.local",
   },
   {
@@ -235,16 +247,17 @@ const mentorsSeed = [
     name: "Monitor Amanda",
     registration: 202,
     githubName: "monitor-amanda",
-    classroom: null,
+    classroomId: null,
     email: "monitor.amanda@carecahub.local",
   },
 ] as const;
 
-const groupsSeed = [
+export const groupsSeed = [
   {
     id: seedIds.group1,
     friendlyId: "Grupo 1",
     leaderId: seedIds.student1,
+    classroomId: seedIds.classroomA,
     memberIds: [
       seedIds.student1,
       seedIds.student2,
@@ -258,30 +271,35 @@ const groupsSeed = [
     id: seedIds.group2,
     friendlyId: "Grupo 2",
     leaderId: seedIds.student7,
+    classroomId: seedIds.classroomA,
     memberIds: [seedIds.student7, seedIds.student8],
   },
   {
     id: seedIds.group3,
     friendlyId: "Grupo 3",
     leaderId: seedIds.student9,
+    classroomId: seedIds.classroomA,
     memberIds: [seedIds.student9],
   },
   {
     id: seedIds.group4,
     friendlyId: "Grupo 4",
     leaderId: seedIds.student10,
+    classroomId: seedIds.classroomB,
     memberIds: [seedIds.student10, seedIds.student11, seedIds.student12],
   },
   {
     id: seedIds.group5,
     friendlyId: "Grupo 5",
     leaderId: seedIds.student13,
+    classroomId: seedIds.classroomB,
     memberIds: [seedIds.student13, seedIds.student14, seedIds.student15],
   },
   {
     id: seedIds.group6,
     friendlyId: "Grupo 6",
     leaderId: seedIds.student16,
+    classroomId: seedIds.classroomB,
     memberIds: [seedIds.student16, seedIds.student17, seedIds.student18],
   },
 ] as const;
@@ -403,6 +421,14 @@ export async function seed(
     await db.transaction(async (tx) => {
       const now = new Date();
 
+      for (const classroom of seedClassrooms) {
+        const classroomData = { ...classroom, archivedAt: null, updatedAt: now };
+        await tx.insert(classrooms).values(classroomData).onConflictDoUpdate({
+          target: classrooms.id,
+          set: classroomData,
+        });
+      }
+
       //
       // ADMIN
       //
@@ -412,7 +438,7 @@ export async function seed(
         name: "CarecaHub Admin",
         registration: 1000001,
         githubName: "carecahub-admin",
-        classroom: null,
+        classroomId: null,
         email: "admin@carecahub.local",
         password: adminPassword,
         role: "admin" as const,
@@ -436,7 +462,7 @@ export async function seed(
         email: "teacher@carecahub.local",
         registration: 1100001,
         githubName: "carecahub-teacher",
-        classroom: null,
+        classroomId: null,
         password: adminPassword,
         role: "teacher" as const,
         status: "active" as const,
@@ -501,6 +527,7 @@ export async function seed(
           id: group.id,
           friendlyId: group.friendlyId,
           leaderId: group.leaderId,
+          classroomId: group.classroomId,
           deletedAt: null,
           updatedAt: now,
         };
