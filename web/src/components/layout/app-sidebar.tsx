@@ -7,6 +7,7 @@ import {
   ChevronRight,
   CircleUserRound,
   ClipboardList,
+  GraduationCap,
   Home,
   User,
   Users,
@@ -155,6 +156,19 @@ export function AppSidebar({
               >
                 <Users />
                 <span>Grupos</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
+          {pagesByRole[user.role].includes(appRoutes.classrooms) && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={location.pathname.startsWith(appRoutes.classrooms)}
+                tooltip="Turmas"
+                className="h-12 px-2.5 font-normal text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:bg-sidebar-accent/70 data-active:font-normal data-active:text-sidebar-accent-foreground [&>svg]:text-icon-muted data-active:[&>svg]:text-icon-accent [&_svg]:size-6 group-data-[collapsible=icon]:h-12! group-data-[collapsible=icon]:w-10!"
+                render={<Link to={appRoutes.classrooms} />}
+              >
+                <GraduationCap />
+                <span>Turmas</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}

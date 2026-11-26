@@ -19,6 +19,8 @@ import { ProjectsPage } from "@/modules/projects/projects-page";
 import { UsersPage } from "@/modules/users/users-page";
 import { appRoutes } from "./routes";
 import { RegisterPage } from "@/modules/auth/register-page";
+import { ClassroomsPage } from '@/modules/classrooms/classrooms-page'
+import { ClassroomDetailsPage } from '@/modules/classrooms/classroom-details-page'
 
 export const appRouterRoutes = [
   { path: appRoutes.login, Component: LoginPage },
@@ -62,6 +64,7 @@ export const appRouterRoutes = [
         path: appRoutes.groups,
         children: [{ index: true, Component: GroupsPage }],
       },
+      { path: appRoutes.classrooms, children: [{ index: true, Component: ClassroomsPage }, { path: ':classroomId', Component: ClassroomDetailsPage }] },
       {
         path: appRoutes.profile,
         children: [{ index: true, Component: MyProfilePage }],

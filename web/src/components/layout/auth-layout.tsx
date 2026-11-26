@@ -56,6 +56,7 @@ export const pagesByRole: Record<UserRole, AppRoute[]> = {
     appRoutes.users,
     appRoutes.projects,
     appRoutes.groups,
+    appRoutes.classrooms,
   ],
   teacher: [
     ...commonPages,
@@ -63,12 +64,14 @@ export const pagesByRole: Record<UserRole, AppRoute[]> = {
     appRoutes.mentors,
     appRoutes.projects,
     appRoutes.groups,
+    appRoutes.classrooms,
   ],
   mentor: [
     ...commonPages,
     appRoutes.users,
     appRoutes.projects,
     appRoutes.groups,
+    appRoutes.classrooms,
   ],
   student: [...commonPages, appRoutes.myProject, appRoutes.createMyProject],
 };

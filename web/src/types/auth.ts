@@ -33,7 +33,7 @@ export const loginSchema = z.object({
 export const registerSchema = z
   .object({
     name: z.string().min(3, "Informe seu nome completo."),
-    classroom: z.string().max(1, "Informe a sua turma da disciplina."),
+    classroomId: z.string().uuid("Selecione uma turma válida."),
     email: z.email("Informe um e-mail válido."),
     registration: registrationSchema.refine(
       (registration) => registration !== undefined,

@@ -37,6 +37,7 @@ import type {
   UpdateRepositoryRequest,
 } from "@/types/repository";
 import type { CreateUserRequest, UpdateUserRequest, User } from "@/types/user";
+import type { Classroom } from '@/types/classroom'
 
 /**
  * Central map of all write (POST/PATCH/PUT/DELETE) API endpoints.
@@ -46,6 +47,8 @@ import type { CreateUserRequest, UpdateUserRequest, User } from "@/types/user";
  * To add a new endpoint, just add one entry here. That's it.
  */
 export type WriterMap = {
+  "POST /classrooms": { body: { name: string; semester: string }; response: Classroom };
+  "PATCH /classrooms/:id/archive": { body: void; response: Classroom };
   "POST /files/private": {
     body: FormData;
     response: {

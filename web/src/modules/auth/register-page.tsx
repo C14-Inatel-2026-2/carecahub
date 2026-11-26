@@ -4,11 +4,13 @@ import { useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { writer } from "@/api/writer";
+import { useGet } from '@/api'
 import { FormSchemaProvider } from "@/components/form-fields/form-schema";
 import { LabeledInput } from "@/components/form-fields/labeled-input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FieldError, FieldGroup } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useIsMobile } from "@/lib/use-mobile";
 import { appRoutes } from "@/router/routes";
 import { useUser } from "@/stores/use-user";
@@ -40,6 +42,7 @@ export function RegisterPage() {
       passwordConfirmation: "",
     },
   });
+  const { data: classroomOptions = [] } = useGet('/classrooms/registration-options')
   const [password, passwordConfirmation] = useWatch({
     control: form.control,
     name: ["password", "passwordConfirmation"],
@@ -243,20 +246,14 @@ export function RegisterPage() {
                       />
                     </div>
                     <div className="w-[30%]">
-                      <LabeledInput
-                        label="Turma"
-                        showRequiredIndicator={true}
-                        id="register-classroom"
-                        type="text"
-                        maxLength={1}
-                        className="h-10"
-                        {...form.register("classroom")}
-                        onChange={(e) => {
-                          e.target.value = e.target.value.toUpperCase();
-                          form.register("classroom").onChange(e);
-                        }}
-                        error={form.formState.errors.classroom?.message}
-                      />
+                      <div className="grid gap-2">
+                        <label htmlFor="register-classroom" className="text-sm font-medium">Turma <span className="text-destructive">*</span></label>
+                        <Select value={form.watch('classroomId') ?? ''} onValueChange={(value) => { if (value) form.setValue('classroomId', value, { shouldValidate: true }) }}>
+                          <SelectTrigger id="register-classroom" className="h-10"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                          <SelectContent>{classroomOptions.map((classroom) => <SelectItem key={classroom.id} value={classroom.id}>{classroom.name} · {classroom.semester}</SelectItem>)}</SelectContent>
+                        </Select>
+                        {form.formState.errors.classroomId && <FieldError errors={[form.formState.errors.classroomId]} />}
+                      </div>
                     </div>
                   </div>
 

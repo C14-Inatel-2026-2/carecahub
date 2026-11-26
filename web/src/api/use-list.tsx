@@ -14,6 +14,7 @@ import type { Notification } from '@/types/notification'
 import type { GetProjectResponse, ProjectContribution } from '@/types/project'
 import type { GetRepositoryResponse } from '@/types/repository'
 import type { GetUserResponse } from '@/types/user'
+import type { Classroom, ClassroomOption } from '@/types/classroom'
 
 type UseListParams = {
   endpoint:
@@ -24,6 +25,7 @@ type UseListParams = {
     | '/notifications'
     | '/notifications/group-invites/candidates'
     | '/activities'
+    | '/classrooms'
   params: PaginateParams
 }
 
@@ -46,6 +48,9 @@ type ResponseTypeMap = {
   '/activities/:id/pipeline': ActivityPipeline
   '/activities/:id/group-delivery': ActivityGroupDelivery
   '/activities/:id/submissions': { data: ActivitySubmission[] }
+  '/classrooms': Classroom
+  '/classrooms/:id': Classroom
+  '/classrooms/registration-options': ClassroomOption[]
 }
 
 /**
