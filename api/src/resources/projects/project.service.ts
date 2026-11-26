@@ -292,10 +292,17 @@ export class ProjectService implements IProjectService {
       return { ok: false, errKey: ErrKeys.forbidden }
     }
 
-    await this.database.db
-      .update(projects)
-      .set({ deletedAt: new Date(), updatedAt: new Date() })
-      .where(eq(projects.id, id))
+    const now = new Date()
+    await this.database.db.transaction(async (tx) => {
+      await tx
+        .update(projects)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(and(eq(projects.id, id), isNull(projects.deletedAt)))
+      await tx
+        .update(repositories)
+        .set({ githubRepositoryId: null, updatedAt: now })
+        .where(and(eq(repositories.projectId, id), isNull(repositories.deletedAt)))
+    })
     this.logger.log(`Project ${id} removed`)
     return { ok: true }
   }

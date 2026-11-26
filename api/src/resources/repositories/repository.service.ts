@@ -2,7 +2,7 @@ import { groups, projects, repositories, users } from '@db'
 import { Injectable } from '@nestjs/common'
 import { and, count, DrizzleQueryError, desc, eq, ilike, isNull, ne } from 'drizzle-orm'
 import { userPublicColumns } from '@/drizzle/schema/entities'
-import { DrizzleService } from '@/providers/database/drizzle.service'
+import { DrizzleService, type DrizzleTransactionClient } from '@/providers/database/drizzle.service'
 import { GitHubService } from '@/providers/github/github.service'
 import { CustomLogger } from '@/providers/logger/custom-logger.service'
 import { LoggerFactory } from '@/providers/logger/logger-factory.service'
@@ -72,15 +72,20 @@ export class RepositoryService implements IRepositoryService {
     }
 
     const githubRepositoryId = await this.getGitHubRepositoryId(input.url)
-    const [created] = await this.database.db
-      .insert(repositories)
-      .values({
-        url: input.url,
-        ownerId: input.ownerId,
-        projectId: input.projectId,
-        githubRepositoryId,
-      })
-      .returning({ id: repositories.id })
+    const created = await this.database.db.transaction(async (tx) => {
+      if (!(await this.lockActiveProject(tx, input.projectId))) return undefined
+      const [repository] = await tx
+        .insert(repositories)
+        .values({
+          url: input.url,
+          ownerId: input.ownerId,
+          projectId: input.projectId,
+          githubRepositoryId,
+        })
+        .returning({ id: repositories.id })
+      return repository
+    })
+    if (!created) return { ok: false, errKey: ErrKeys.notFound }
     const repository = await this.getRecord(created.id)
     if (!repository) return { ok: false, errKey: ErrKeys.notFound }
     return { ok: true, ...GetRepositoryDto.toDto(repository) }
@@ -119,16 +124,22 @@ export class RepositoryService implements IRepositoryService {
       input.url === current.url
         ? {}
         : { url: input.url, githubRepositoryId: await this.getGitHubRepositoryId(input.url) }
-    await this.database.db
-      .update(repositories)
-      .set({
-        ...changedUrl,
-        ownerId: input.ownerId,
-        projectId: input.projectId,
-        updatedAt: new Date(),
-      })
-      .where(eq(repositories.id, input.id))
-    const repository = await this.getRecord(input.id)
+    const updated = await this.database.db.transaction(async (tx) => {
+      if (!(await this.lockActiveProject(tx, input.projectId))) return undefined
+      const [repository] = await tx
+        .update(repositories)
+        .set({
+          ...changedUrl,
+          ownerId: input.ownerId,
+          projectId: input.projectId,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(repositories.id, input.id), isNull(repositories.deletedAt)))
+        .returning({ id: repositories.id })
+      return repository
+    })
+    if (!updated) return { ok: false, errKey: ErrKeys.notFound }
+    const repository = await this.getRecord(updated.id)
     if (!repository) return { ok: false, errKey: ErrKeys.notFound }
     return { ok: true, ...GetRepositoryDto.toDto(repository) }
   }
@@ -192,10 +203,11 @@ export class RepositoryService implements IRepositoryService {
       return { ok: false, errKey: ErrKeys.forbidden }
     }
 
+    const now = new Date()
     await this.database.db
       .update(repositories)
-      .set({ deletedAt: new Date(), updatedAt: new Date() })
-      .where(eq(repositories.id, id))
+      .set({ deletedAt: now, updatedAt: now, githubRepositoryId: null })
+      .where(and(eq(repositories.id, id), isNull(repositories.deletedAt)))
     this.logger.log(`Repository ${id} removed`)
     return { ok: true }
   }
@@ -252,6 +264,18 @@ export class RepositoryService implements IRepositoryService {
       .from(projects)
       .where(and(eq(projects.id, id), isNull(projects.deletedAt)))
     return project
+  }
+
+  private async lockActiveProject(
+    tx: DrizzleTransactionClient,
+    projectId: string,
+  ): Promise<boolean> {
+    const [project] = await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
+      .for('share')
+    return Boolean(project)
   }
 
   private async isValidOwner(ownerId: string, groupId: string): Promise<boolean> {

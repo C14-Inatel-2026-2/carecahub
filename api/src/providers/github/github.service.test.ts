@@ -376,13 +376,16 @@ describe('GitHubService.getInstalledRepository', () => {
     },
   )
 
-  it('returns null when the repository is unavailable to the installation', async () => {
+  it('treats a metadata 404 after confirmed installation membership as a strict lookup failure', async () => {
     configureApp()
     const { service } = createService({
       '/repos/acme/api/installation': { data: `{"id":${installationId}}` },
       '/repos/acme/api': { data: {}, status: 404 },
     })
 
+    await expect(
+      service.getInstalledRepositoryStrict('https://github.com/acme/api'),
+    ).rejects.toThrow(/^Failed to get installed GitHub repository$/)
     await expect(service.getInstalledRepository('https://github.com/acme/api')).resolves.toBeNull()
   })
 

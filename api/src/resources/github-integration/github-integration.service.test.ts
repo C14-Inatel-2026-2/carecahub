@@ -52,6 +52,30 @@ describe('GitHubIntegrationService', () => {
     expect(query).toHaveBeenCalledTimes(3)
   })
 
+  it('returns safe display URLs for pending repositories with legacy URL values', async () => {
+    vi.spyOn(Pool.prototype, 'query').mockImplementation(async (input) => {
+      if (queryText(input).includes('"github_repository_id" is null')) {
+        return {
+          rows: [
+            ['credential', 'https://user:test-password@github.com/acme/credential'],
+            ['query', 'https://github.com/acme/query?token=test-query#test-fragment'],
+            ['malformed', 'malformed legacy data test-secret'],
+          ],
+        }
+      }
+      return { rows: [] }
+    })
+    const service = new GitHubIntegrationService(database, {} as never)
+
+    expect(await service.getStatus()).toMatchObject({
+      pendingRepositories: [
+        { id: 'credential', url: 'https://github.com/acme/credential' },
+        { id: 'query', url: 'https://github.com/acme/query' },
+        { id: 'malformed', url: null },
+      ],
+    })
+  })
+
   it('continues after a lookup failure, clears mappings outside the installation and can be repeated', async () => {
     const failing = { id: 'failing-repo', url: 'https://github.com/acme/failing' }
     const installed = { id: 'installed-repo', url: 'https://github.com/acme/installed' }
@@ -61,9 +85,9 @@ describe('GitHubIntegrationService', () => {
       if (sql.startsWith('select')) {
         return {
           rows: [
-            [failing.id, failing.url],
-            [installed.id, installed.url],
-            [outside.id, outside.url],
+            [failing.id, failing.url, '41'],
+            [installed.id, installed.url, '41'],
+            [outside.id, outside.url, '41'],
           ],
         }
       }
@@ -88,10 +112,10 @@ describe('GitHubIntegrationService', () => {
     expect(await service.syncRepositories()).toEqual(expected)
     const updates = query.mock.calls.filter(([input]) => queryText(input).startsWith('update'))
     expect(updates.map(([, params]) => params)).toEqual([
-      [9007199254740999n, expect.any(String), installed.id, installed.url],
-      [null, expect.any(String), outside.id, outside.url],
-      [9007199254740999n, expect.any(String), installed.id, installed.url],
-      [null, expect.any(String), outside.id, outside.url],
+      [9007199254740999n, expect.any(String), installed.id, installed.url, '41'],
+      [null, expect.any(String), outside.id, outside.url, '41'],
+      [9007199254740999n, expect.any(String), installed.id, installed.url, '41'],
+      [null, expect.any(String), outside.id, outside.url, '41'],
     ])
     expect(updates[0]?.[0]).toMatchObject({
       text: expect.stringMatching(
@@ -100,10 +124,53 @@ describe('GitHubIntegrationService', () => {
     })
   })
 
+  it('keeps the first committed mapping when an overlapping sync finishes with a stale result', async () => {
+    const repositoryId = 'overlapping-repo'
+    const url = 'https://github.com/acme/overlapping'
+    let revision = '41'
+    let githubRepositoryId = null as bigint | null
+    const query = vi.spyOn(Pool.prototype, 'query').mockImplementation(async (input, params) => {
+      const sql = queryText(input)
+      if (sql.startsWith('select')) return { rows: [[repositoryId, url, revision]] }
+      if (sql.includes('xmin::text') && params?.[4] !== revision) return { rows: [] }
+      githubRepositoryId = params?.[0]
+      revision = '42'
+      return { rows: [[repositoryId]] }
+    })
+    let signalOlderLookup!: () => void
+    let finishOlderLookup!: (repository: { id: string }) => void
+    const olderLookupStarted = new Promise<void>((resolve) => {
+      signalOlderLookup = resolve
+    })
+    const olderLookup = new Promise<{ id: string }>((resolve) => {
+      finishOlderLookup = resolve
+    })
+    const getInstalledRepositoryStrict = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        signalOlderLookup()
+        return olderLookup
+      })
+      .mockResolvedValueOnce({ id: '222' })
+    const service = new GitHubIntegrationService(database, {
+      getInstalledRepositoryStrict,
+    } as never)
+
+    const olderSync = service.syncRepositories()
+    await olderLookupStarted
+    expect(await service.syncRepositories()).toEqual([{ repositoryId, status: 'integrated' }])
+    finishOlderLookup({ id: '111' })
+
+    expect(await olderSync).toEqual([{ repositoryId, status: 'error' }])
+    expect(githubRepositoryId).toBe(222n)
+    const updates = query.mock.calls.filter(([input]) => queryText(input).startsWith('update'))
+    expect(updates.map(([, params]) => params?.[4])).toEqual(['41', '41'])
+  })
+
   it('reports an error if a repository is removed or its URL changes during reconciliation', async () => {
     vi.spyOn(Pool.prototype, 'query')
       .mockImplementationOnce(async () => ({
-        rows: [['racing-repo', 'https://github.com/acme/racing']],
+        rows: [['racing-repo', 'https://github.com/acme/racing', '41']],
       }))
       .mockImplementationOnce(async () => ({ rows: [] }))
     const getInstalledRepositoryStrict = vi.fn().mockResolvedValue({ id: '123' })

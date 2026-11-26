@@ -1,11 +1,24 @@
 import { ApiProperty } from '@nestjs/swagger'
 
-class PendingGitHubRepositoryDto {
+export class PendingGitHubRepositoryDto {
   @ApiProperty()
   id: string
 
-  @ApiProperty()
-  url: string
+  @ApiProperty({ type: String, nullable: true })
+  url: string | null
+
+  static toDto(repository: { id: string; url: string }): PendingGitHubRepositoryDto {
+    const url = URL.parse(repository.url)
+    const isGitHubRepository =
+      url?.protocol === 'https:' &&
+      (url.hostname === 'github.com' || url.hostname === 'www.github.com') &&
+      !url.port &&
+      /^\/[\w.-]+\/[\w.-]+\/?$/.test(url.pathname)
+    return {
+      id: repository.id,
+      url: isGitHubRepository ? `${url.origin}${url.pathname}` : null,
+    }
+  }
 }
 
 export class GetGitHubIntegrationDto {

@@ -115,8 +115,7 @@ export class GitHubService {
         throw new Error('Missing GitHub repository ID')
       }
       return { id: data.id }
-    } catch (error) {
-      if (axios.isAxiosError(error) && error.response?.status === 404) return null
+    } catch {
       throw new Error('Failed to get installed GitHub repository')
     }
   }

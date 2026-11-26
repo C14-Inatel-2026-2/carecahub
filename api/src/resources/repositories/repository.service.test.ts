@@ -18,7 +18,13 @@ afterEach(() => vi.restoreAllMocks())
 
 function createService(results: unknown[], githubService = githubDefaults) {
   const next = () => new QueryResult(results.shift())
-  const database = { db: { select: next, insert: next, update: next } }
+  const db = {
+    select: next,
+    insert: next,
+    update: next,
+    transaction: async (operation: (tx: unknown) => unknown) => operation(db),
+  }
+  const database = { db }
   const loggerFactory = { create: () => ({ log() {}, info() {}, error() {} }) }
   return new RepositoryService(database as never, githubService as never, loggerFactory as never)
 }
@@ -71,6 +77,7 @@ describe('RepositoryService.upsert', () => {
       [{ groupId }],
       [{ id: ownerId, groupId, status: 'active' }],
       [],
+      [{ id: projectId }],
       [{ id: repositoryId }],
       [repositoryRecord],
     ])
@@ -96,6 +103,7 @@ describe('RepositoryService.upsert', () => {
         [{ groupId }],
         [{ id: ownerId, groupId, status: 'active' }],
         [],
+        [{ id: projectId }],
         [{ id: repositoryId }],
         [{ ...repositoryRecord, githubRepositoryId: 9007199254740999n }],
       ],
@@ -122,7 +130,8 @@ describe('RepositoryService.upsert', () => {
         [{ groupId }],
         [{ id: ownerId, groupId, status: 'active' }],
         [],
-        [],
+        [{ id: projectId }],
+        [{ id: repositoryId }],
         [{ ...repositoryRecord, url }],
       ],
       { ...githubDefaults, getInstalledRepository },
@@ -151,7 +160,8 @@ describe('RepositoryService.upsert', () => {
         [{ groupId }],
         [{ id: ownerId, groupId, status: 'active' }],
         [],
-        [],
+        [{ id: projectId }],
+        [{ id: repositoryId }],
         [{ ...repositoryRecord, url: 'https://github.com/acme/renamed', githubRepositoryId: 456n }],
       ],
       { ...githubDefaults, getInstalledRepository },
@@ -180,6 +190,7 @@ describe('RepositoryService.upsert', () => {
         [{ groupId }],
         [{ id: ownerId, groupId, status: 'active' }],
         [],
+        [{ id: projectId }],
         new DrizzleQueryError('insert into Repository', [9007199254740999n]),
       ],
       { ...githubDefaults, getInstalledRepository },
@@ -200,6 +211,7 @@ describe('RepositoryService.upsert', () => {
         [{ groupId }],
         [{ id: ownerId, groupId, status: 'active' }],
         [],
+        [{ id: projectId }],
         new DrizzleQueryError('insert into Repository', [123n], duplicateIdError),
       ],
       { ...githubDefaults, getInstalledRepository },
@@ -209,6 +221,28 @@ describe('RepositoryService.upsert', () => {
       ok: false,
       errKey: ErrKeys.alreadyExists,
     })
+  })
+
+  it('does not restore a GitHub mapping when the project is removed during the lookup', async () => {
+    const insert = vi.spyOn(QueryResult.prototype, 'values')
+    const getInstalledRepository = vi.fn().mockResolvedValue({ id: '123' })
+    const service = createService(
+      [
+        [{ id: projectId, groupId }],
+        [{ groupId }],
+        [{ id: ownerId, groupId, status: 'active' }],
+        [],
+        [],
+      ],
+      { ...githubDefaults, getInstalledRepository },
+    )
+
+    await expect(service.upsert(input, student())).resolves.toEqual({
+      ok: false,
+      errKey: ErrKeys.notFound,
+    })
+    expect(getInstalledRepository).toHaveBeenCalledWith(input.url)
+    expect(insert).not.toHaveBeenCalled()
   })
 
   it('rejects an owner that is not an active member of the project group', async () => {
@@ -313,7 +347,8 @@ describe('RepositoryService.remove', () => {
     assert.deepEqual(result, { ok: false, errKey: ErrKeys.forbidden })
   })
 
-  it('allows the leader to soft delete a repository', async () => {
+  it('releases the GitHub ID when the leader soft deletes a repository', async () => {
+    const set = vi.spyOn(QueryResult.prototype, 'set')
     const service = createService([
       [{ id: repositoryId, groupId }],
       [{ leaderId: 'leader-id' }],
@@ -323,5 +358,10 @@ describe('RepositoryService.remove', () => {
     const result = await service.remove(repositoryId, student('leader-id'))
 
     assert.deepEqual(result, { ok: true })
+    expect(set).toHaveBeenCalledWith({
+      githubRepositoryId: null,
+      deletedAt: expect.any(Date),
+      updatedAt: expect.any(Date),
+    })
   })
 })

@@ -1,10 +1,11 @@
 import { projects, repositories } from '@db'
 import { Injectable } from '@nestjs/common'
-import { and, count, desc, eq, exists, isNotNull, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, exists, isNotNull, isNull, sql } from 'drizzle-orm'
 import { githubWebhookDeliveries } from '@/drizzle/schema'
 import { env } from '@/providers/config/env'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { GitHubService } from '@/providers/github/github.service'
+import { PendingGitHubRepositoryDto } from './dto/get-github-integration.dto'
 import type {
   GitHubIntegrationOutput,
   GitHubRepositorySyncResult,
@@ -42,21 +43,23 @@ export class GitHubIntegrationService {
       installationConfigured: env.GITHUB_APP_ENABLED,
       lastWebhookAt: lastWebhook?.receivedAt ?? null,
       integratedCount: integrated?.count ?? 0,
-      pendingRepositories,
+      pendingRepositories: pendingRepositories.map(PendingGitHubRepositoryDto.toDto),
     }
   }
 
   async syncRepositories(): Promise<GitHubRepositorySyncResult[]> {
     const db = this.database.db
     const activeRepository = this.activeRepository()
+    // xmin changes with each PostgreSQL row version, even when updatedAt is identical.
+    const rowRevision = sql<string>`xmin::text`
     const rows = await db
-      .select({ id: repositories.id, url: repositories.url })
+      .select({ id: repositories.id, url: repositories.url, revision: rowRevision })
       .from(repositories)
       .where(activeRepository)
       .orderBy(repositories.url)
     const results: GitHubRepositorySyncResult[] = []
 
-    for (const { id: repositoryId, url } of rows) {
+    for (const { id: repositoryId, url, revision } of rows) {
       try {
         const installed = await this.gitHubService.getInstalledRepositoryStrict(url)
         const [updated] = await db
@@ -66,7 +69,12 @@ export class GitHubIntegrationService {
             updatedAt: new Date(),
           })
           .where(
-            and(eq(repositories.id, repositoryId), eq(repositories.url, url), activeRepository),
+            and(
+              eq(repositories.id, repositoryId),
+              eq(repositories.url, url),
+              eq(rowRevision, revision),
+              activeRepository,
+            ),
           )
           .returning({ id: repositories.id })
         const status = updated ? (installed ? 'integrated' : 'outsideInstallation') : 'error'

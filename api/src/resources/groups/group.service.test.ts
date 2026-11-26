@@ -553,8 +553,15 @@ describe('GroupService.leave', () => {
     assert.equal(updates[1]?.groupId, null)
   })
 
-  it('soft deletes the project and group when the final member leaves', async () => {
-    const service = createService([[groupRecord], [{ id: leaderId }], [], [], []])
+  it('soft deletes the project and group and releases repository GitHub IDs when the final member leaves', async () => {
+    const service = createService([
+      [groupRecord],
+      [{ id: leaderId }],
+      [{ id: 'project-id' }],
+      [],
+      [],
+      [],
+    ])
 
     const result = await service.leave(groupId, student(leaderId))
 
@@ -563,8 +570,10 @@ describe('GroupService.leave', () => {
       .filter((entry) => entry.op === 'set')
       .map((entry) => entry.arg as Record<string, unknown>)
     assert.ok(updates[0]?.deletedAt instanceof Date)
-    assert.ok(updates[1]?.deletedAt instanceof Date)
-    assert.equal(updates[2]?.groupId, null)
+    assert.equal(updates[1]?.githubRepositoryId, null)
+    assert.ok(updates[1]?.updatedAt instanceof Date)
+    assert.ok(updates[2]?.deletedAt instanceof Date)
+    assert.equal(updates[3]?.groupId, null)
   })
 })
 
