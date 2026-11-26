@@ -20,22 +20,12 @@ export class GitHubAppService {
   constructor(private readonly jwtService: JwtService) {}
 
   async getInstallationToken(): Promise<string> {
-    const {
-      GITHUB_APP_ENABLED: enabled,
-      GITHUB_APP_ID: appId,
-      GITHUB_APP_INSTALLATION_ID: installationId,
-      GITHUB_APP_PRIVATE_KEY: privateKey,
-    } = env
+    const { GITHUB_APP_ENABLED: enabled, GITHUB_APP_INSTALLATION_ID: installationId } = env
     if (!enabled) throw new Error('GitHub App is disabled')
-    if (!appId || !installationId || !privateKey)
-      throw new Error('Missing GitHub App configuration')
+    if (!installationId) throw new Error('Missing GitHub App installation ID')
 
     try {
-      const now = Math.floor(Date.now() / 1000)
-      const jwt = await this.jwtService.signAsync(
-        { iss: appId, iat: now - 60, exp: now + 5 * 60 },
-        { algorithm: 'RS256', privateKey },
-      )
+      const jwt = await this.signAppJwt()
       const { data } = await axios.post<{ token?: string }>(
         `/app/installations/${installationId}/access_tokens`,
         undefined,
@@ -50,6 +40,32 @@ export class GitHubAppService {
       return data.token
     } catch {
       throw new Error('Failed to get GitHub installation token')
+    }
+  }
+
+  async isRepositoryInstalled(owner: string, repository: string): Promise<boolean> {
+    const { GITHUB_APP_ENABLED: enabled, GITHUB_APP_INSTALLATION_ID: installationId } = env
+    if (!enabled || !installationId) return false
+
+    try {
+      const jwt = await this.signAppJwt()
+      const baseURL = env.GITHUB_BASE_URL
+      const apiOrigin = new URL(baseURL).origin
+      const { data } = await axios.get<{ id: string }>(
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/installation`,
+        {
+          baseURL,
+          headers: { ...githubApiHeaders, Authorization: `Bearer ${jwt}` },
+          timeout: env.GITHUB_TIMEOUT,
+          parseReviver: preserveGitHubId,
+          beforeRedirect: ({ href }) => {
+            if (new URL(href).origin !== apiOrigin) throw new Error('Invalid GitHub API redirect')
+          },
+        },
+      )
+      return data.id === installationId
+    } catch {
+      return false
     }
   }
 
@@ -97,13 +113,29 @@ export class GitHubAppService {
         parseReviver: preserveGitHubId,
       })
 
-      if (typeof user.id !== 'string' || !/^[1-9]\d*$/.test(user.id) || !user.login) {
+      if (
+        typeof user.id !== 'string' ||
+        !/^[1-9]\d*$/.test(user.id) ||
+        typeof user.login !== 'string' ||
+        !user.login.trim()
+      ) {
         throw new Error('Missing GitHub identity')
       }
       return { id: user.id, login: user.login }
     } catch {
       throw new Error('Failed to exchange GitHub user authorization')
     }
+  }
+
+  private signAppJwt(): Promise<string> {
+    const { GITHUB_APP_ID: appId, GITHUB_APP_PRIVATE_KEY: privateKey } = env
+    if (!appId || !privateKey) throw new Error('Missing GitHub App configuration')
+
+    const now = Math.floor(Date.now() / 1000)
+    return this.jwtService.signAsync(
+      { iss: appId, iat: now - 60, exp: now + 5 * 60 },
+      { algorithm: 'RS256', privateKey },
+    )
   }
 
   private getOAuthSettings() {

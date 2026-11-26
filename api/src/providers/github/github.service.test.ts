@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { generateKeyPairSync } from 'node:crypto'
 import { JwtService } from '@nestjs/jwt'
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { env } from '@/providers/config/env'
 import { GitHubService } from './github.service'
 import { GitHubAppService } from './github-app.service'
 
@@ -12,10 +14,24 @@ type GitHubResponse = {
 }
 
 const originalAdapter = axios.defaults.adapter
+const originalEnv = { ...env }
+const { privateKey, publicKey } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+})
+const appId = '12345'
+const installationId = '9007199254740995'
 const logger = { info() {}, error() {} } as never
 
 afterEach(() => {
   axios.defaults.adapter = originalAdapter
+  Object.assign(env, {
+    GITHUB_APP_ENABLED: originalEnv.GITHUB_APP_ENABLED,
+    GITHUB_APP_ID: originalEnv.GITHUB_APP_ID,
+    GITHUB_APP_PRIVATE_KEY: originalEnv.GITHUB_APP_PRIVATE_KEY,
+    GITHUB_APP_INSTALLATION_ID: originalEnv.GITHUB_APP_INSTALLATION_ID,
+  })
 })
 
 function createService(responses: Record<string, GitHubResponse>, get = vi.fn()) {
@@ -43,16 +59,42 @@ function createService(responses: Record<string, GitHubResponse>, get = vi.fn())
 }
 
 describe('GitHubService.getRepositoryFromUrl', () => {
-  it('gets repository details after parsing a GitHub URL', async () => {
+  it('returns supported repository details without clone credentials or nested repositories', async () => {
     const details = {
       id: 1,
+      node_id: 'R_example',
       name: 'api',
       full_name: 'acme/api',
-      private: false,
+      private: true,
+      html_url: 'https://github.com/acme/api',
+      description: 'API repository',
+      fork: true,
+      url: 'https://api.github.com/repos/acme/api',
+      created_at: '2020-01-01T00:00:00Z',
+      updated_at: '2020-02-01T00:00:00Z',
+      pushed_at: null,
+      homepage: null,
+      size: 10,
+      stargazers_count: 3,
+      watchers_count: 3,
+      language: 'TypeScript',
+      forks_count: 1,
+      open_issues_count: 2,
       default_branch: 'main',
+      topics: ['api'],
+      visibility: 'private',
+      archived: false,
+      disabled: false,
     }
     const { service, requestedPaths, requests, getInstallationToken } = createService({
-      '/repos/acme/api': { data: details },
+      '/repos/acme/api': {
+        data: {
+          ...details,
+          temp_clone_token: 'test-clone-credential',
+          parent: { id: 2, temp_clone_token: 'test-parent-credential' },
+          source: { id: 3, temp_clone_token: 'test-source-credential' },
+        },
+      },
       '/repos/acme/api/branches?per_page=100': {
         data: [
           { name: 'main', protected: true },
@@ -285,19 +327,54 @@ describe('GitHubService.getRepositoryOpenGraphImageUrl', () => {
 })
 
 describe('GitHubService.getInstalledRepository', () => {
-  it('returns the exact repository ID for an authenticated lookup', async () => {
-    const { service, requests } = createService({
+  function configureApp() {
+    Object.assign(env, {
+      GITHUB_APP_ENABLED: true,
+      GITHUB_APP_ID: appId,
+      GITHUB_APP_PRIVATE_KEY: privateKey,
+      GITHUB_APP_INSTALLATION_ID: installationId,
+    })
+  }
+
+  it('uses an App JWT to confirm the installation and returns the exact repository ID', async () => {
+    configureApp()
+    const { service, requests, requestedPaths } = createService({
       '/repos/acme/api': { data: '{"id":9007199254740999,"full_name":"acme/api"}' },
+      '/repos/acme/api/installation': { data: '{"id":9007199254740995}' },
     })
 
     await expect(
       service.getInstalledRepository('https://github.com/acme/api.git/'),
-    ).resolves.toEqual({
-      id: '9007199254740999',
-    })
-    expect(requests).toHaveLength(1)
-    expect(requests[0].headers.get('Authorization')).toBe('Bearer test-installation-token')
+    ).resolves.toEqual({ id: '9007199254740999' })
+    expect(requestedPaths).toEqual(['/repos/acme/api', '/repos/acme/api/installation'])
+    const [metadata, installation] = requests
+    expect(metadata.headers.get('Authorization')).toBe('Bearer test-installation-token')
+    expect(installation.method).toBe('get')
+    const authorization = installation.headers.get('Authorization')
+    expect(authorization).toMatch(/^Bearer /)
+    expect(
+      new JwtService().verify(String(authorization).slice(7), {
+        publicKey,
+        algorithms: ['RS256'],
+      }),
+    ).toMatchObject({ iss: appId })
   })
+
+  it.each([{ data: '{"id":9007199254740996}' }, { data: {}, status: 404 }])(
+    'returns null when public metadata succeeds but installation cannot be confirmed',
+    async (installation) => {
+      configureApp()
+      const { service, requestedPaths } = createService({
+        '/repos/acme/api': { data: '{"id":123,"full_name":"acme/api","private":false}' },
+        '/repos/acme/api/installation': installation,
+      })
+
+      await expect(
+        service.getInstalledRepository('https://github.com/acme/api'),
+      ).resolves.toBeNull()
+      expect(requestedPaths).toEqual(['/repos/acme/api', '/repos/acme/api/installation'])
+    },
+  )
 
   it('returns null when the repository is unavailable to the installation', async () => {
     const { service } = createService({ '/repos/acme/api': { data: {}, status: 404 } })

@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'vitest'
+import { JwtService } from '@nestjs/jwt'
+import axios from 'axios'
+import { describe, expect, it, vi } from 'vitest'
+import { GitHubService } from '@/providers/github/github.service'
+import { GitHubAppService } from '@/providers/github/github-app.service'
 import { ErrKeys, type UserMetadata } from '@/types'
 import { QueryResult } from '@/utils/mocks/query-result.mock'
 import { RepositoryService } from './repository.service'
 
 function createService(
   results: unknown[],
-  githubResult: unknown = { success: false, errKey: 'error', message: 'error' },
+  githubService: Pick<GitHubService, 'getRepositoryFromUrl'> = {
+    getRepositoryFromUrl: async () => ({ success: false, errKey: 'error', message: 'error' }),
+  },
 ) {
   const next = () => new QueryResult(results.shift())
   const database = { db: { select: next, insert: next, update: next } }
   const loggerFactory = { create: () => ({ log() {}, info() {}, error() {} }) }
-  const githubService = { getRepositoryFromUrl: async () => githubResult }
   return new RepositoryService(database as never, githubService as never, loggerFactory as never)
 }
 
@@ -124,6 +129,47 @@ describe('RepositoryService.upsert', () => {
     )
 
     assert.deepEqual(result, { ok: false, errKey: ErrKeys.resourceInUse })
+  })
+})
+
+describe('RepositoryService.findOne', () => {
+  it('excludes clone credentials and nested GitHub repositories from the endpoint DTO', async () => {
+    const originalAdapter = axios.defaults.adapter
+    const appService = new GitHubAppService(new JwtService())
+    vi.spyOn(appService, 'getInstallationToken').mockResolvedValue('test-installation-token')
+    const githubService = new GitHubService({ info() {}, error() {} } as never, appService)
+    axios.defaults.adapter = async (config) => ({
+      data:
+        config.url === '/repos/acme/api'
+          ? {
+              id: 123,
+              name: 'api',
+              fork: true,
+              default_branch: 'main',
+              temp_clone_token: 'test-clone-credential',
+              parent: { id: 2, temp_clone_token: 'test-parent-credential' },
+              source: { id: 3, temp_clone_token: 'test-source-credential' },
+            }
+          : [],
+      headers: {},
+      status: 200,
+      statusText: 'OK',
+      config,
+    })
+
+    try {
+      const service = createService([[repositoryRecord], [{ groupId }]], githubService)
+      const result = await service.findOne(repositoryId, student())
+
+      expect(result).toMatchObject({ ok: true, details: { id: 123, name: 'api', fork: true } })
+      if (!result.ok) throw new Error('Repository request failed')
+      expect(result.details).not.toHaveProperty('temp_clone_token')
+      expect(result.details).not.toHaveProperty('parent')
+      expect(result.details).not.toHaveProperty('source')
+      expect(JSON.stringify(result.details)).not.toContain('-credential')
+    } finally {
+      axios.defaults.adapter = originalAdapter
+    }
   })
 })
 

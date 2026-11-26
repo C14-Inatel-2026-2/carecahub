@@ -116,6 +116,14 @@ describe('GitHubAppService', () => {
     expect(user.headers.get('Authorization')).toBe('Bearer test-user-token')
   })
 
+  it.each([123, '', '   '])('rejects an invalid GitHub login (%j)', async (login) => {
+    mockGitHub(['{"access_token":"test-user-token"}', JSON.stringify({ id: 1, login })])
+
+    await expect(
+      service.exchangeUserAuthorization({ code: 'approved', codeVerifier: 'pkce-verifier' }),
+    ).rejects.toThrow('Failed to exchange GitHub user authorization')
+  })
+
   it('stops when GitHub rejects the OAuth code', async () => {
     const requests = mockGitHub(['{"error":"bad_verification_code"}'])
 

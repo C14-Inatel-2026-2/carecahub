@@ -95,7 +95,9 @@ export class GitHubService {
         `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`,
         { parseReviver: preserveGitHubId },
       )
-      return typeof data.id === 'string' && /^[1-9]\d*$/.test(data.id) ? { id: data.id } : null
+      if (typeof data.id !== 'string' || !/^[1-9]\d*$/.test(data.id)) return null
+      if (!(await this.gitHubAppService.isRepositoryInstalled(owner, repository))) return null
+      return { id: data.id }
     } catch {
       this.logger.error('Failed to get installed GitHub repository')
       return null
@@ -108,7 +110,8 @@ export class GitHubService {
       this.logger.info(`GET GitHub repository details: ${owner}/${repository}`)
       const client = await this.createInstallationClient()
       const repositoryPath = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`
-      const response = await client.get<RepositoryDetails>(repositoryPath)
+      const { data } =
+        await client.get<Omit<RepositoryDetails, 'branches' | 'commitCount'>>(repositoryPath)
       const repositoryBranches = await this.getBranches(client, repositoryPath)
       const branches: RepositoryBranchDetails[] = []
       for (let index = 0; index < repositoryBranches.length; index += 5) {
@@ -118,7 +121,7 @@ export class GitHubService {
             async (branch): Promise<RepositoryBranchDetails> => ({
               name: branch.name,
               protected: branch.protected,
-              default: branch.name === response.data.default_branch,
+              default: branch.name === data.default_branch,
               commitCount: await this.getCommitCount(client, repositoryPath, branch.name),
             }),
           ),
@@ -129,7 +132,30 @@ export class GitHubService {
 
       return {
         success: true,
-        ...response.data,
+        id: data.id,
+        node_id: data.node_id,
+        name: data.name,
+        full_name: data.full_name,
+        private: data.private,
+        html_url: data.html_url,
+        description: data.description,
+        fork: data.fork,
+        url: data.url,
+        created_at: data.created_at,
+        updated_at: data.updated_at,
+        pushed_at: data.pushed_at,
+        homepage: data.homepage,
+        size: data.size,
+        stargazers_count: data.stargazers_count,
+        watchers_count: data.watchers_count,
+        language: data.language,
+        forks_count: data.forks_count,
+        open_issues_count: data.open_issues_count,
+        default_branch: data.default_branch,
+        topics: data.topics,
+        visibility: data.visibility,
+        archived: data.archived,
+        disabled: data.disabled,
         commitCount: defaultBranch?.commitCount ?? 0,
         branches,
       }
