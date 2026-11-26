@@ -19,6 +19,10 @@ export type RepositoryContributor = {
   commits: number
 }
 
+export type GitHubInstalledRepository = {
+  id: string
+}
+
 export type RepositoryDetails = {
   id: number
   node_id: string

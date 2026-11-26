@@ -1,0 +1,122 @@
+import { Injectable } from '@nestjs/common'
+import { JwtService } from '@nestjs/jwt'
+import axios from 'axios'
+import { env } from '@/providers/config/env'
+import type { GitHubIdentity } from './github-app.types'
+
+export const githubApiHeaders = {
+  Accept: 'application/vnd.github+json',
+  'X-GitHub-Api-Version': '2026-03-10',
+}
+
+export function preserveGitHubId(key: string, value: unknown, context?: { source?: string }) {
+  // GitHub sends numeric IDs, which can exceed JavaScript's safe integer range.
+  if (key === 'id' && typeof value === 'number') return context?.source
+  return value
+}
+
+@Injectable()
+export class GitHubAppService {
+  constructor(private readonly jwtService: JwtService) {}
+
+  async getInstallationToken(): Promise<string> {
+    const {
+      GITHUB_APP_ENABLED: enabled,
+      GITHUB_APP_ID: appId,
+      GITHUB_APP_INSTALLATION_ID: installationId,
+      GITHUB_APP_PRIVATE_KEY: privateKey,
+    } = env
+    if (!enabled) throw new Error('GitHub App is disabled')
+    if (!appId || !installationId || !privateKey)
+      throw new Error('Missing GitHub App configuration')
+
+    try {
+      const now = Math.floor(Date.now() / 1000)
+      const jwt = await this.jwtService.signAsync(
+        { iss: appId, iat: now - 60, exp: now + 5 * 60 },
+        { algorithm: 'RS256', privateKey },
+      )
+      const { data } = await axios.post<{ token?: string }>(
+        `/app/installations/${installationId}/access_tokens`,
+        undefined,
+        {
+          baseURL: env.GITHUB_BASE_URL,
+          headers: { ...githubApiHeaders, Authorization: `Bearer ${jwt}` },
+          timeout: env.GITHUB_TIMEOUT,
+          maxRedirects: 0,
+        },
+      )
+      if (!data.token) throw new Error('Missing installation token')
+      return data.token
+    } catch {
+      throw new Error('Failed to get GitHub installation token')
+    }
+  }
+
+  createUserAuthorizationUrl(input: { state: string; codeChallenge: string }): string {
+    const { clientId, callbackUrl } = this.getOAuthSettings()
+    const url = new URL('https://github.com/login/oauth/authorize')
+    url.search = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: callbackUrl,
+      state: input.state,
+      code_challenge: input.codeChallenge,
+      code_challenge_method: 'S256',
+    }).toString()
+    return url.toString()
+  }
+
+  async exchangeUserAuthorization(input: {
+    code: string
+    codeVerifier: string
+  }): Promise<GitHubIdentity> {
+    const { clientId, clientSecret, callbackUrl } = this.getOAuthSettings()
+    try {
+      const { data: authorization } = await axios.post<{ access_token?: string }>(
+        'https://github.com/login/oauth/access_token',
+        new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: input.code,
+          code_verifier: input.codeVerifier,
+          redirect_uri: callbackUrl,
+        }),
+        {
+          headers: { Accept: 'application/json' },
+          timeout: env.GITHUB_TIMEOUT,
+          maxRedirects: 0,
+        },
+      )
+      if (!authorization.access_token) throw new Error('Missing user access token')
+
+      const { data: user } = await axios.get<GitHubIdentity>('/user', {
+        baseURL: env.GITHUB_BASE_URL,
+        headers: { ...githubApiHeaders, Authorization: `Bearer ${authorization.access_token}` },
+        timeout: env.GITHUB_TIMEOUT,
+        maxRedirects: 0,
+        parseReviver: preserveGitHubId,
+      })
+
+      if (typeof user.id !== 'string' || !/^[1-9]\d*$/.test(user.id) || !user.login) {
+        throw new Error('Missing GitHub identity')
+      }
+      return { id: user.id, login: user.login }
+    } catch {
+      throw new Error('Failed to exchange GitHub user authorization')
+    }
+  }
+
+  private getOAuthSettings() {
+    const {
+      GITHUB_APP_ENABLED: enabled,
+      GITHUB_APP_CLIENT_ID: clientId,
+      GITHUB_APP_CLIENT_SECRET: clientSecret,
+      GITHUB_APP_CALLBACK_URL: callbackUrl,
+    } = env
+    if (!enabled) throw new Error('GitHub App is disabled')
+    if (!clientId || !clientSecret || !callbackUrl) {
+      throw new Error('Missing GitHub App configuration')
+    }
+    return { clientId, clientSecret, callbackUrl }
+  }
+}

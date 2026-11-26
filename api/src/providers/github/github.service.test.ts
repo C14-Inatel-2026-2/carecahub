@@ -1,26 +1,45 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'vitest'
+import { JwtService } from '@nestjs/jwt'
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GitHubService } from './github.service'
+import { GitHubAppService } from './github-app.service'
 
 type GitHubResponse = {
   data: unknown
   headers?: Record<string, string>
+  status?: number
 }
 
-function createService(responses: Record<string, GitHubResponse>) {
+const originalAdapter = axios.defaults.adapter
+const logger = { info() {}, error() {} } as never
+
+afterEach(() => {
+  axios.defaults.adapter = originalAdapter
+})
+
+function createService(responses: Record<string, GitHubResponse>, get = vi.fn()) {
   const requestedPaths: string[] = []
-  const service = new GitHubService({ info() {}, error() {} } as never)
-  Object.assign(service, {
-    axios: {
-      get: async (path: string) => {
-        requestedPaths.push(path)
-        const response = responses[path]
-        if (!response) throw new Error(`Unexpected GitHub request: ${path}`)
-        return { headers: {}, ...response }
-      },
-    },
-  })
-  return { service, requestedPaths }
+  const requests: InternalAxiosRequestConfig[] = []
+  const appService = new GitHubAppService(new JwtService())
+  const getInstallationToken = vi
+    .spyOn(appService, 'getInstallationToken')
+    .mockResolvedValue('test-installation-token')
+  axios.defaults.adapter = async (config) => {
+    const path = config.url ?? ''
+    requestedPaths.push(path)
+    requests.push(config)
+    const response = responses[path] ?? (await get(path))
+    if (!response) throw new Error(`Unexpected GitHub request: ${path}`)
+    const status = response.status ?? 200
+    const result = { status, statusText: '', headers: {}, ...response, config }
+    if (status >= 400)
+      throw new AxiosError('GitHub request failed', undefined, config, undefined, result)
+    return result
+  }
+
+  const service = new GitHubService(logger, appService)
+  return { service, requestedPaths, requests, getInstallationToken }
 }
 
 describe('GitHubService.getRepositoryFromUrl', () => {
@@ -32,7 +51,7 @@ describe('GitHubService.getRepositoryFromUrl', () => {
       private: false,
       default_branch: 'main',
     }
-    const { service, requestedPaths } = createService({
+    const { service, requestedPaths, requests, getInstallationToken } = createService({
       '/repos/acme/api': { data: details },
       '/repos/acme/api/branches?per_page=100': {
         data: [
@@ -62,6 +81,10 @@ describe('GitHubService.getRepositoryFromUrl', () => {
       '/repos/acme/api/commits?sha=main&per_page=1',
       '/repos/acme/api/commits?sha=feature%2Fexample&per_page=1',
     ])
+    expect(getInstallationToken).toHaveBeenCalledTimes(1)
+    expect(requests.map(({ headers }) => headers.get('Authorization'))).toEqual(
+      Array(4).fill('Bearer test-installation-token'),
+    )
     assert.deepEqual(result, {
       success: true,
       ...details,
@@ -121,42 +144,49 @@ describe('GitHubService.getRepositoryFromUrl', () => {
     ])
   })
 
+  it('never sends the installation token to another origin from a pagination link', async () => {
+    const { service, requestedPaths } = createService({
+      '/repos/acme/api': { data: { default_branch: 'main' } },
+      '/repos/acme/api/branches?per_page=100': {
+        data: [],
+        headers: { link: '<https://example.com/repos/acme/api/branches?page=2>; rel="next"' },
+      },
+    })
+
+    const result = await service.getRepositoryFromUrl('https://github.com/acme/api')
+
+    expect(result.success).toBe(false)
+    expect(requestedPaths).toEqual(['/repos/acme/api', '/repos/acme/api/branches?per_page=100'])
+  })
+
   it('limits simultaneous commit count requests', async () => {
-    const service = new GitHubService({ info() {}, error() {} } as never)
     const repositoryBranches = Array.from({ length: 12 }, (_, index) => ({
       name: `branch-${index}`,
       protected: false,
     }))
     let activeCommitRequests = 0
     let maximumActiveCommitRequests = 0
-
-    Object.assign(service, {
-      axios: {
-        get: async (path: string) => {
-          if (path === '/repos/acme/api') {
-            return {
-              data: {
-                id: 1,
-                name: 'api',
-                full_name: 'acme/api',
-                private: false,
-                default_branch: 'branch-0',
-              },
-              headers: {},
-            }
-          }
-          if (path === '/repos/acme/api/branches?per_page=100') {
-            return { data: repositoryBranches, headers: {} }
-          }
-
-          activeCommitRequests += 1
-          maximumActiveCommitRequests = Math.max(maximumActiveCommitRequests, activeCommitRequests)
-          await new Promise((resolve) => setTimeout(resolve, 5))
-          activeCommitRequests -= 1
-          return { data: [{ sha: 'head' }], headers: {} }
+    const { service } = createService(
+      {
+        '/repos/acme/api': {
+          data: {
+            id: 1,
+            name: 'api',
+            full_name: 'acme/api',
+            private: false,
+            default_branch: 'branch-0',
+          },
         },
+        '/repos/acme/api/branches?per_page=100': { data: repositoryBranches },
       },
-    })
+      vi.fn(async () => {
+        activeCommitRequests += 1
+        maximumActiveCommitRequests = Math.max(maximumActiveCommitRequests, activeCommitRequests)
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        activeCommitRequests -= 1
+        return { data: [{ sha: 'head' }] }
+      }),
+    )
 
     const result = await service.getRepositoryFromUrl('https://github.com/acme/api')
 
@@ -167,7 +197,7 @@ describe('GitHubService.getRepositoryFromUrl', () => {
 
 describe('GitHubService.getRepositoryContributors', () => {
   it('returns each GitHub contributor with their total commits', async () => {
-    const { service, requestedPaths } = createService({
+    const { service, requestedPaths, requests } = createService({
       '/repos/acme/api/stats/contributors': {
         data: [
           { total: 12, author: { login: 'ada' } },
@@ -180,12 +210,13 @@ describe('GitHubService.getRepositoryContributors', () => {
 
     assert.deepEqual(result, [{ login: 'ada', commits: 12 }])
     assert.deepEqual(requestedPaths, ['/repos/acme/api/stats/contributors'])
+    expect(requests[0].headers.get('Authorization')).toBe('Bearer test-installation-token')
   })
 })
 
 describe('GitHubService.getUserDetails', () => {
   it('maps selected public fields and encodes the username', async () => {
-    const { service, requestedPaths } = createService({
+    const { service, requestedPaths, requests, getInstallationToken } = createService({
       '/users/ada%2Flovelace': {
         data: {
           login: 'ada',
@@ -209,13 +240,12 @@ describe('GitHubService.getUserDetails', () => {
       publicRepos: 0,
     })
     assert.deepEqual(requestedPaths, ['/users/ada%2Flovelace'])
+    expect(requests[0].headers.get('Authorization')).toBeUndefined()
+    expect(getInstallationToken).not.toHaveBeenCalled()
   })
 
   it('returns null when GitHub fails', async () => {
-    const service = new GitHubService({ info() {}, error() {} } as never)
-    Object.assign(service, {
-      axios: { get: async () => Promise.reject(new Error('offline')) },
-    })
+    const { service } = createService({ '/users/ada': { data: {}, status: 404 } })
 
     assert.equal(await service.getUserDetails('ada'), null)
   })
@@ -223,21 +253,14 @@ describe('GitHubService.getUserDetails', () => {
 
 describe('GitHubService.getRepositoryOpenGraphImageUrl', () => {
   it('gets the social preview URL through the GitHub GraphQL API', async () => {
-    const requests: Array<{ path: string; body: unknown }> = []
-    const service = new GitHubService({ info() {}, error() {} } as never)
-    Object.assign(service, {
-      axios: {
-        post: async (path: string, body: unknown) => {
-          requests.push({ path, body })
-          return {
-            data: {
-              data: {
-                repository: {
-                  openGraphImageUrl: 'https://repository-images.githubusercontent.com/1/preview',
-                },
-              },
+    const { service, requests } = createService({
+      '/graphql': {
+        data: {
+          data: {
+            repository: {
+              openGraphImageUrl: 'https://repository-images.githubusercontent.com/1/preview',
             },
-          }
+          },
         },
       },
     })
@@ -246,20 +269,55 @@ describe('GitHubService.getRepositoryOpenGraphImageUrl', () => {
 
     assert.equal(result, 'https://repository-images.githubusercontent.com/1/preview')
     assert.equal(requests.length, 1)
-    assert.equal(requests[0].path, '/graphql')
-    assert.deepEqual((requests[0].body as { variables: unknown }).variables, {
-      owner: 'acme',
-      name: 'api',
-    })
-    assert.match((requests[0].body as { query: string }).query, /openGraphImageUrl/)
+    const [request] = requests
+    assert.equal(request.url, '/graphql')
+    expect(request.headers.get('Authorization')).toBe('Bearer test-installation-token')
+    const body = JSON.parse(request.data)
+    assert.deepEqual(body.variables, { owner: 'acme', name: 'api' })
+    assert.match(body.query, /openGraphImageUrl/)
   })
 
   it('returns null when the GitHub GraphQL request fails', async () => {
-    const service = new GitHubService({ info() {}, error() {} } as never)
-    Object.assign(service, {
-      axios: { post: async () => Promise.reject(new Error('offline')) },
-    })
+    const { service } = createService({ '/graphql': { data: {}, status: 503 } })
 
     assert.equal(await service.getRepositoryOpenGraphImageUrl('https://github.com/acme/api'), null)
+  })
+})
+
+describe('GitHubService.getInstalledRepository', () => {
+  it('returns the exact repository ID for an authenticated lookup', async () => {
+    const { service, requests } = createService({
+      '/repos/acme/api': { data: '{"id":9007199254740999,"full_name":"acme/api"}' },
+    })
+
+    await expect(
+      service.getInstalledRepository('https://github.com/acme/api.git/'),
+    ).resolves.toEqual({
+      id: '9007199254740999',
+    })
+    expect(requests).toHaveLength(1)
+    expect(requests[0].headers.get('Authorization')).toBe('Bearer test-installation-token')
+  })
+
+  it('returns null when the repository is unavailable to the installation', async () => {
+    const { service } = createService({ '/repos/acme/api': { data: {}, status: 404 } })
+
+    await expect(service.getInstalledRepository('https://github.com/acme/api')).resolves.toBeNull()
+  })
+
+  it('returns null without a repository request when the installation is unavailable', async () => {
+    const { service, requests, getInstallationToken } = createService({})
+    getInstallationToken.mockRejectedValue(new Error('Installation unavailable'))
+
+    await expect(service.getInstalledRepository('https://github.com/acme/api')).resolves.toBeNull()
+    expect(requests).toHaveLength(0)
+  })
+
+  it('rejects an invalid URL before obtaining a token', async () => {
+    const { service, requests, getInstallationToken } = createService({})
+
+    await expect(service.getInstalledRepository('https://example.com/acme/api')).resolves.toBeNull()
+    expect(getInstallationToken).not.toHaveBeenCalled()
+    expect(requests).toHaveLength(0)
   })
 })
