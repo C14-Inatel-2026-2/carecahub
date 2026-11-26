@@ -15,7 +15,7 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Post()
-  @Roles(['admin'])
+  @Roles(['admin', 'teacher', 'mentor'])
   register(@User() requester: UserMetadata, @Body() body: CreateUserDto) {
     return this.usersService.register(body, requester)
   }

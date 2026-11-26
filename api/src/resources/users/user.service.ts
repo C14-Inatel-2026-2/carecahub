@@ -34,7 +34,7 @@ export class UsersService implements IUsersService {
   }
 
   async register(input: CreateUserDto, requester: UserMetadata): Promise<UpsertUserOutput> {
-    if (!this.canManage(requester)) {
+    if (!this.canRegister(requester, input.role)) {
       return { ok: false, errKey: ErrKeys.forbidden }
     }
 
@@ -240,5 +240,12 @@ export class UsersService implements IUsersService {
 
   private canManage(requester: UserMetadata | undefined): boolean {
     return requester?.role === 'admin'
+  }
+
+  private canRegister(requester: UserMetadata | undefined, targetRole: UserRole): boolean {
+    return (
+      requester?.role === 'admin' ||
+      (['teacher', 'mentor'].includes(requester?.role ?? '') && targetRole === 'student')
+    )
   }
 }

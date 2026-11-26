@@ -254,6 +254,43 @@ describe('UsersService', () => {
     assert.deepEqual(result, { ok: false, errKey: ErrKeys.forbidden })
   })
 
+  it.each([teacher, mentor])('allows %s.role to create a student', async (requester) => {
+    const now = new Date()
+    const service = createService([
+      [],
+      [
+        {
+          id: 'student-id',
+          name: 'New Student',
+          registration: 12346,
+          githubName: null,
+          classroomId: 'classroom-id',
+          email: 'student@example.com',
+          role: 'student',
+          status: 'active',
+          two_factor: false,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+        },
+      ],
+    ])
+
+    const result = await service.register(
+      {
+        name: 'New Student',
+        registration: 12346,
+        classroomId: 'classroom-id',
+        email: 'student@example.com',
+        password: 'StrongPassword123!',
+        role: 'student',
+      },
+      requester,
+    )
+
+    assert.equal(result.ok, true)
+  })
+
   it('forbids a teacher from creating a mentor', async () => {
     const service = createService([])
 

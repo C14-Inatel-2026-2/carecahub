@@ -131,7 +131,7 @@ export function UsersPage() {
               com acesso ao CarecaHub.
             </p>
           </div>
-          {(user?.role === "admin" || user?.role === "teacher") && (
+          {(user?.role === "admin" || user?.role === "teacher" || user?.role === "mentor") && (
             <CreateUserDialog
               requesterRole={user.role}
               onCreated={refreshUsers}
