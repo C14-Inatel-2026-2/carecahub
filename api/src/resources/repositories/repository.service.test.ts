@@ -1,19 +1,22 @@
 import assert from 'node:assert/strict'
 import { JwtService } from '@nestjs/jwt'
 import axios from 'axios'
-import { describe, expect, it, vi } from 'vitest'
+import { DrizzleQueryError } from 'drizzle-orm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GitHubService } from '@/providers/github/github.service'
 import { GitHubAppService } from '@/providers/github/github-app.service'
 import { ErrKeys, type UserMetadata } from '@/types'
 import { QueryResult } from '@/utils/mocks/query-result.mock'
 import { RepositoryService } from './repository.service'
 
-function createService(
-  results: unknown[],
-  githubService: Pick<GitHubService, 'getRepositoryFromUrl'> = {
-    getRepositoryFromUrl: async () => ({ success: false, errKey: 'error', message: 'error' }),
-  },
-) {
+const githubDefaults: Pick<GitHubService, 'getRepositoryFromUrl' | 'getInstalledRepository'> = {
+  getRepositoryFromUrl: async () => ({ success: false, errKey: 'error', message: 'error' }),
+  getInstalledRepository: async () => null,
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+function createService(results: unknown[], githubService = githubDefaults) {
   const next = () => new QueryResult(results.shift())
   const database = { db: { select: next, insert: next, update: next } }
   const loggerFactory = { create: () => ({ log() {}, info() {}, error() {} }) }
@@ -31,6 +34,7 @@ const input = { url: 'https://github.com/acme/api', ownerId, projectId }
 const repositoryRecord = {
   id: repositoryId,
   url: input.url,
+  githubRepositoryId: null,
   ownerId,
   projectId,
   owner: {
@@ -60,7 +64,8 @@ const repositoryRecord = {
 }
 
 describe('RepositoryService.upsert', () => {
-  it('allows a group member to register a repository with an owner from the group', async () => {
+  it('registers a group repository outside the installation without a GitHub ID', async () => {
+    const values = vi.spyOn(QueryResult.prototype, 'values')
     const service = createService([
       [{ id: projectId, groupId }],
       [{ groupId }],
@@ -77,7 +82,133 @@ describe('RepositoryService.upsert', () => {
       assert.equal(result.ownerId, ownerId)
       assert.equal(result.projectId, projectId)
       assert.equal(result.owner.name, 'Owner')
+      assert.equal(result.githubIntegrated, false)
     }
+    expect(values).toHaveBeenCalledWith({ ...input, githubRepositoryId: null })
+  })
+
+  it('persists the exact installed GitHub ID and exposes only its integration status', async () => {
+    const values = vi.spyOn(QueryResult.prototype, 'values')
+    const getInstalledRepository = vi.fn().mockResolvedValue({ id: '9007199254740999' })
+    const service = createService(
+      [
+        [{ id: projectId, groupId }],
+        [{ groupId }],
+        [{ id: ownerId, groupId, status: 'active' }],
+        [],
+        [{ id: repositoryId }],
+        [{ ...repositoryRecord, githubRepositoryId: 9007199254740999n }],
+      ],
+      { ...githubDefaults, getInstalledRepository },
+    )
+
+    const result = await service.upsert(input, student())
+
+    expect(getInstalledRepository).toHaveBeenCalledWith(input.url)
+    expect(values).toHaveBeenCalledWith({ ...input, githubRepositoryId: 9007199254740999n })
+    expect(result).toMatchObject({ ok: true, githubIntegrated: true })
+    expect(result).not.toHaveProperty('githubRepositoryId')
+  })
+
+  it('clears the previous GitHub ID when the submitted URL is outside the installation', async () => {
+    const set = vi.spyOn(QueryResult.prototype, 'set')
+    const getInstalledRepository = vi.fn().mockResolvedValue(null)
+    const url = 'https://github.com/other/api'
+    const service = createService(
+      [
+        [{ ...repositoryRecord, githubRepositoryId: 123n }],
+        [{ groupId }],
+        [{ id: projectId, groupId }],
+        [{ groupId }],
+        [{ id: ownerId, groupId, status: 'active' }],
+        [],
+        [],
+        [{ ...repositoryRecord, url }],
+      ],
+      { ...githubDefaults, getInstalledRepository },
+    )
+
+    const result = await service.upsert({ ...input, id: repositoryId, url }, student())
+
+    expect(getInstalledRepository).toHaveBeenCalledWith(url)
+    expect(set).toHaveBeenCalledWith({
+      ...input,
+      url,
+      githubRepositoryId: null,
+      updatedAt: expect.any(Date),
+    })
+    expect(result).toMatchObject({ ok: true, url, githubIntegrated: false })
+  })
+
+  it('updates the owner without overwriting a concurrently changed repository URL or GitHub ID', async () => {
+    const set = vi.spyOn(QueryResult.prototype, 'set')
+    const getInstalledRepository = vi.fn()
+    const service = createService(
+      [
+        [{ ...repositoryRecord, githubRepositoryId: 123n }],
+        [{ groupId }],
+        [{ id: projectId, groupId }],
+        [{ groupId }],
+        [{ id: ownerId, groupId, status: 'active' }],
+        [],
+        [],
+        [{ ...repositoryRecord, url: 'https://github.com/acme/renamed', githubRepositoryId: 456n }],
+      ],
+      { ...githubDefaults, getInstalledRepository },
+    )
+
+    const result = await service.upsert({ ...input, id: repositoryId }, student())
+
+    expect(getInstalledRepository).not.toHaveBeenCalled()
+    expect(set).toHaveBeenCalledWith({
+      ownerId,
+      projectId,
+      updatedAt: expect.any(Date),
+    })
+    expect(result).toMatchObject({
+      ok: true,
+      url: 'https://github.com/acme/renamed',
+      githubIntegrated: true,
+    })
+  })
+
+  it('returns a generic save error when a database error contains the bound GitHub ID', async () => {
+    const getInstalledRepository = vi.fn().mockResolvedValue({ id: '9007199254740999' })
+    const service = createService(
+      [
+        [{ id: projectId, groupId }],
+        [{ groupId }],
+        [{ id: ownerId, groupId, status: 'active' }],
+        [],
+        new DrizzleQueryError('insert into Repository', [9007199254740999n]),
+      ],
+      { ...githubDefaults, getInstalledRepository },
+    )
+
+    await expect(service.upsert(input, student())).resolves.toEqual({
+      ok: false,
+      errKey: ErrKeys.internalServerError,
+    })
+  })
+
+  it('returns a conflict when the GitHub ID already belongs to a different URL', async () => {
+    const getInstalledRepository = vi.fn().mockResolvedValue({ id: '123' })
+    const duplicateIdError = Object.assign(new Error('duplicate GitHub ID'), { code: '23505' })
+    const service = createService(
+      [
+        [{ id: projectId, groupId }],
+        [{ groupId }],
+        [{ id: ownerId, groupId, status: 'active' }],
+        [],
+        new DrizzleQueryError('insert into Repository', [123n], duplicateIdError),
+      ],
+      { ...githubDefaults, getInstalledRepository },
+    )
+
+    await expect(service.upsert(input, student())).resolves.toEqual({
+      ok: false,
+      errKey: ErrKeys.alreadyExists,
+    })
   })
 
   it('rejects an owner that is not an active member of the project group', async () => {

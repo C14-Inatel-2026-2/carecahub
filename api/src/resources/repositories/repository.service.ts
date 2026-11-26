@@ -1,6 +1,6 @@
 import { groups, projects, repositories, users } from '@db'
 import { Injectable } from '@nestjs/common'
-import { and, count, desc, eq, ilike, isNull, ne } from 'drizzle-orm'
+import { and, count, DrizzleQueryError, desc, eq, ilike, isNull, ne } from 'drizzle-orm'
 import { userPublicColumns } from '@/drizzle/schema/entities'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { GitHubService } from '@/providers/github/github.service'
@@ -43,7 +43,10 @@ export class RepositoryService implements IRepositoryService {
         ? await this.update({ ...input, id: input.id }, requester)
         : await this.create(input, requester)
     } catch (error) {
-      if (isUniqueViolation(error)) return { ok: false, errKey: ErrKeys.alreadyExists }
+      const cause = error instanceof DrizzleQueryError ? error.cause : error
+      if (isUniqueViolation(cause)) return { ok: false, errKey: ErrKeys.alreadyExists }
+      if (error instanceof DrizzleQueryError)
+        return { ok: false, errKey: ErrKeys.internalServerError }
       throw error
     }
   }
@@ -68,9 +71,15 @@ export class RepositoryService implements IRepositoryService {
       return { ok: false, errKey: ErrKeys.alreadyExists }
     }
 
+    const githubRepositoryId = await this.getGitHubRepositoryId(input.url)
     const [created] = await this.database.db
       .insert(repositories)
-      .values({ url: input.url, ownerId: input.ownerId, projectId: input.projectId })
+      .values({
+        url: input.url,
+        ownerId: input.ownerId,
+        projectId: input.projectId,
+        githubRepositoryId,
+      })
       .returning({ id: repositories.id })
     const repository = await this.getRecord(created.id)
     if (!repository) return { ok: false, errKey: ErrKeys.notFound }
@@ -106,10 +115,14 @@ export class RepositoryService implements IRepositoryService {
       return { ok: false, errKey: ErrKeys.alreadyExists }
     }
 
+    const changedUrl =
+      input.url === current.url
+        ? {}
+        : { url: input.url, githubRepositoryId: await this.getGitHubRepositoryId(input.url) }
     await this.database.db
       .update(repositories)
       .set({
-        url: input.url,
+        ...changedUrl,
         ownerId: input.ownerId,
         projectId: input.projectId,
         updatedAt: new Date(),
@@ -185,6 +198,11 @@ export class RepositoryService implements IRepositoryService {
       .where(eq(repositories.id, id))
     this.logger.log(`Repository ${id} removed`)
     return { ok: true }
+  }
+
+  private async getGitHubRepositoryId(url: string): Promise<bigint | null> {
+    const repository = await this.gitHubService.getInstalledRepository(url)
+    return repository ? BigInt(repository.id) : null
   }
 
   private async hasActiveRepository(projectId: string, ignoreId?: string): Promise<boolean> {
@@ -266,6 +284,7 @@ export class RepositoryService implements IRepositoryService {
   private readonly selection = {
     id: repositories.id,
     url: repositories.url,
+    githubRepositoryId: repositories.githubRepositoryId,
     ownerId: repositories.ownerId,
     projectId: repositories.projectId,
     owner: userPublicColumns,

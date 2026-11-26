@@ -45,7 +45,8 @@ export class GitHubAppService {
 
   async isRepositoryInstalled(owner: string, repository: string): Promise<boolean> {
     const { GITHUB_APP_ENABLED: enabled, GITHUB_APP_INSTALLATION_ID: installationId } = env
-    if (!enabled || !installationId) return false
+    if (!enabled || !installationId)
+      throw new Error('Missing GitHub App installation configuration')
 
     try {
       const jwt = await this.signAppJwt()
@@ -63,9 +64,13 @@ export class GitHubAppService {
           },
         },
       )
+      if (typeof data.id !== 'string' || !/^[1-9]\d*$/.test(data.id)) {
+        throw new Error('Missing GitHub installation ID')
+      }
       return data.id === installationId
-    } catch {
-      return false
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) return false
+      throw new Error('Failed to check GitHub repository installation')
     }
   }
 

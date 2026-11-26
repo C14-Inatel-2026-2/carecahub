@@ -89,18 +89,35 @@ export class GitHubService {
 
   async getInstalledRepository(repositoryUrl: string): Promise<GitHubInstalledRepository | null> {
     try {
+      return await this.lookupInstalledRepository(repositoryUrl)
+    } catch {
+      this.logger.error('Failed to get installed GitHub repository')
+      return null
+    }
+  }
+
+  getInstalledRepositoryStrict(repositoryUrl: string): Promise<GitHubInstalledRepository | null> {
+    return this.lookupInstalledRepository(repositoryUrl)
+  }
+
+  private async lookupInstalledRepository(
+    repositoryUrl: string,
+  ): Promise<GitHubInstalledRepository | null> {
+    try {
       const { owner, repository } = this.parseRepositoryUrl(repositoryUrl)
+      if (!(await this.gitHubAppService.isRepositoryInstalled(owner, repository))) return null
       const client = await this.createInstallationClient()
       const { data } = await client.get<GitHubInstalledRepository>(
         `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`,
         { parseReviver: preserveGitHubId },
       )
-      if (typeof data.id !== 'string' || !/^[1-9]\d*$/.test(data.id)) return null
-      if (!(await this.gitHubAppService.isRepositoryInstalled(owner, repository))) return null
+      if (typeof data.id !== 'string' || !/^[1-9]\d*$/.test(data.id)) {
+        throw new Error('Missing GitHub repository ID')
+      }
       return { id: data.id }
-    } catch {
-      this.logger.error('Failed to get installed GitHub repository')
-      return null
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) return null
+      throw new Error('Failed to get installed GitHub repository')
     }
   }
 

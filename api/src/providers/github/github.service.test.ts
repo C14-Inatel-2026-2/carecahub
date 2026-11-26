@@ -346,8 +346,8 @@ describe('GitHubService.getInstalledRepository', () => {
     await expect(
       service.getInstalledRepository('https://github.com/acme/api.git/'),
     ).resolves.toEqual({ id: '9007199254740999' })
-    expect(requestedPaths).toEqual(['/repos/acme/api', '/repos/acme/api/installation'])
-    const [metadata, installation] = requests
+    expect(requestedPaths).toEqual(['/repos/acme/api/installation', '/repos/acme/api'])
+    const [installation, metadata] = requests
     expect(metadata.headers.get('Authorization')).toBe('Bearer test-installation-token')
     expect(installation.method).toBe('get')
     const authorization = installation.headers.get('Authorization')
@@ -361,7 +361,7 @@ describe('GitHubService.getInstalledRepository', () => {
   })
 
   it.each([{ data: '{"id":9007199254740996}' }, { data: {}, status: 404 }])(
-    'returns null when public metadata succeeds but installation cannot be confirmed',
+    'returns null for an unselected repository without relying on public metadata',
     async (installation) => {
       configureApp()
       const { service, requestedPaths } = createService({
@@ -372,22 +372,72 @@ describe('GitHubService.getInstalledRepository', () => {
       await expect(
         service.getInstalledRepository('https://github.com/acme/api'),
       ).resolves.toBeNull()
-      expect(requestedPaths).toEqual(['/repos/acme/api', '/repos/acme/api/installation'])
+      expect(requestedPaths).toEqual(['/repos/acme/api/installation'])
     },
   )
 
   it('returns null when the repository is unavailable to the installation', async () => {
-    const { service } = createService({ '/repos/acme/api': { data: {}, status: 404 } })
+    configureApp()
+    const { service } = createService({
+      '/repos/acme/api/installation': { data: `{"id":${installationId}}` },
+      '/repos/acme/api': { data: {}, status: 404 },
+    })
 
     await expect(service.getInstalledRepository('https://github.com/acme/api')).resolves.toBeNull()
   })
 
   it('returns null without a repository request when the installation is unavailable', async () => {
-    const { service, requests, getInstallationToken } = createService({})
+    configureApp()
+    const { service, getInstallationToken, requestedPaths } = createService({
+      '/repos/acme/api/installation': { data: `{"id":${installationId}}` },
+    })
     getInstallationToken.mockRejectedValue(new Error('Installation unavailable'))
 
     await expect(service.getInstalledRepository('https://github.com/acme/api')).resolves.toBeNull()
-    expect(requests).toHaveLength(0)
+    expect(requestedPaths).toEqual(['/repos/acme/api/installation'])
+  })
+
+  it.each([403, 429, 503])(
+    'distinguishes an installation lookup failure (%i) from non-membership for reconciliation',
+    async (status) => {
+      configureApp()
+      const { service } = createService({
+        '/repos/acme/api': { data: '{"id":123}' },
+        '/repos/acme/api/installation': { data: { message: 'test-provider-secret' }, status },
+      })
+      const url = 'https://github.com/acme/api'
+
+      await expect(service.getInstalledRepositoryStrict(url)).rejects.toThrow(
+        /^Failed to get installed GitHub repository$/,
+      )
+      await expect(service.getInstalledRepository(url)).resolves.toBeNull()
+    },
+  )
+
+  it('returns null from the strict lookup for a repository outside the installation', async () => {
+    configureApp()
+    const { service } = createService({
+      '/repos/acme/api': { data: '{"id":123}' },
+      '/repos/acme/api/installation': { data: {}, status: 404 },
+    })
+
+    await expect(
+      service.getInstalledRepositoryStrict('https://github.com/acme/api'),
+    ).resolves.toBeNull()
+  })
+
+  it('checks membership before requesting metadata for an unselected private repository', async () => {
+    configureApp()
+    const { service, getInstallationToken, requestedPaths } = createService({
+      '/repos/acme/private': { data: {}, status: 403 },
+      '/repos/acme/private/installation': { data: {}, status: 404 },
+    })
+
+    await expect(
+      service.getInstalledRepositoryStrict('https://github.com/acme/private'),
+    ).resolves.toBeNull()
+    expect(getInstallationToken).not.toHaveBeenCalled()
+    expect(requestedPaths).toEqual(['/repos/acme/private/installation'])
   })
 
   it('rejects an invalid URL before obtaining a token', async () => {
