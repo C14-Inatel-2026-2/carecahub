@@ -51,7 +51,7 @@ export class UsersService implements IUsersService {
           name: input.name,
           registration: input.registration,
           githubName: input.githubName,
-          classroom: input.classroom,
+          classroomId: input.classroomId,
           email: input.email,
           password: await hashPassword(input.password),
           role: input.role,

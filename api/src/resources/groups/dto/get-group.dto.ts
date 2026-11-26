@@ -13,6 +13,7 @@ export type GetGroupDtoRecord = {
   id: string
   friendlyId: string
   leaderId: string
+  classroomId: string | null
   createdAt: Date
   updatedAt: Date
   deletedAt: Date | null

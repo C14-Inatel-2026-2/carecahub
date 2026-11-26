@@ -25,6 +25,7 @@ export type CachePayloads = {
     name: string
     email: string
     registration: number
+    classroomId: string
     passwordHash: string
     codeHash: string
     attempts: number

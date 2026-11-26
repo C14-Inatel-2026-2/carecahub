@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   IsStrongPassword,
+  IsUUID,
   MaxLength,
   MinLength,
   ValidateIf,
@@ -34,9 +35,8 @@ export class CreateUserDto {
 
   @ApiProperty({ required: false })
   @IsOptional()
-  @IsString()
-  @MaxLength(2)
-  classroom?: string
+  @IsUUID()
+  classroomId?: string
 
   @ApiProperty()
   @IsEmail()

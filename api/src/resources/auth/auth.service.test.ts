@@ -94,12 +94,13 @@ describe('AuthService', () => {
   })
 
   it('sends a code and keeps a registration pending until the email is confirmed', async () => {
-    queryResults.push([])
+    queryResults.push([{ id: 'classroom-1' }], [])
 
     const result = await service.register({
       name: 'Ana Silva',
       email: 'ana@example.com',
       registration: 12345,
+      classroomId: '7f1a7a62-b0d8-4b97-a1d5-7922fc16d755',
       password: 'SenhaSegura1',
     })
 
@@ -120,6 +121,7 @@ describe('AuthService', () => {
     })
     cacheGet.mockImplementation(async () => pendingRegistration)
     queryResults.push(
+      [{ id: 'classroom-1' }],
       [],
       [],
       [
@@ -142,6 +144,7 @@ describe('AuthService', () => {
       name: 'Ana Silva',
       email: 'ana@example.com',
       registration: 12345,
+      classroomId: '7f1a7a62-b0d8-4b97-a1d5-7922fc16d755',
       password: 'SenhaSegura1',
     })
 

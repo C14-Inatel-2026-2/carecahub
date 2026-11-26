@@ -32,7 +32,7 @@ export type GetUserDtoRecord = {
   name: string
   registration: number | null
   githubName: string | null
-  classroom: string | null
+  classroomId: string | null
   email: string
   role: UserRole
   status: UserStatus
@@ -56,7 +56,7 @@ export class GetUserDto extends BaseDto<GetUserDto> {
   githubName: string | null
 
   @ApiProperty({ nullable: true })
-  classroom: string | null
+  classroomId: string | null
 
   @ApiProperty()
   email: string
@@ -77,7 +77,7 @@ export class GetUserDto extends BaseDto<GetUserDto> {
       name: user.name,
       registration: user.registration,
       githubName: user.githubName,
-      classroom: user.classroom,
+      classroomId: user.classroomId,
       email: user.email,
       role: user.role,
       status: user.status,
