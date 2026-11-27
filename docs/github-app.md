@@ -5,6 +5,12 @@ repositórios acadêmicos. A instalação dá ao CarecaHub acesso de leitura aos
 repositórios selecionados. Os alunos autorizam o mesmo App para confirmar a
 identidade do GitHub a partir de uma sessão do CarecaHub.
 
+Para autorizar o App privado, cada aluno participante precisa ser membro da
+organização proprietária no GitHub e já ter aceitado o convite de adesão.
+Ter acesso a um repositório apenas como colaborador externo não dá permissão
+para autorizar o App. [Visibilidade de GitHub Apps](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/making-a-github-app-public-or-private) ·
+[Colaboradores externos](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization)
+
 ## 1. Registrar o App na organização
 
 1. Como proprietário da organização, abra **Settings** → **Developer settings**
@@ -97,8 +103,10 @@ nova versão. Mantenha a chave privada e os segredos no ambiente da API.
    de um dos repositórios selecionados recebeu resposta HTTP 2xx. Compare a
    entrega com **Última entrega** no CarecaHub. Os webhooks são validados e
    registrados, e a sincronização em lote é iniciada pela equipe na interface.
-4. Com uma conta de aluno, use **Meu perfil** → **Conectar GitHub** e confirme
-   que, após a autorização no GitHub, o CarecaHub exibe a conta conectada.
+4. Use uma conta de aluno cujo usuário do GitHub já tenha aceitado o convite
+   para a organização proprietária do App. Em **Meu perfil** →
+   **Conectar GitHub**, autorize o App com esse usuário e confirme que o
+   CarecaHub exibe a conta conectada.
 
 Depois de validar a integração, remova a variável do PAT antigo do ambiente
 da API. O titular do PAT deve excluí-lo no GitHub em **Settings** →
