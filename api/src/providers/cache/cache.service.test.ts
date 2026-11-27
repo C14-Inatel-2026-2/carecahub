@@ -29,16 +29,20 @@ it('atomically consumes a GitHub state once across cache instances without loggi
   }
   const firstInstance = createCache()
   const secondInstance = createCache()
-  const state = 'private-state'
-  const payload = { userId: 'student-id', codeVerifier: 'private-verifier' }
-  const key = `${env.ENV_SCOPE}:githubLink:${state}`
+  const stateDigest = 'a'.repeat(64)
+  const payload = {
+    userId: 'student-id',
+    codeVerifier: 'private-verifier',
+    linkIntentDigest: 'b'.repeat(64),
+  }
+  const key = `${env.ENV_SCOPE}:githubLink:${stateDigest}`
 
-  assert.equal(await firstInstance.setGithubLink(state, payload, 600_000), true)
+  assert.equal(await firstInstance.setGithubLink(stateDigest, payload, 600_000), true)
   assert.deepEqual(set.mock.calls, [[key, JSON.stringify(payload), { PX: 600_000 }]])
 
   const results = await Promise.all([
-    firstInstance.consumeGithubLink(state),
-    secondInstance.consumeGithubLink(state),
+    firstInstance.consumeGithubLink(stateDigest),
+    secondInstance.consumeGithubLink(stateDigest),
   ])
 
   assert.equal(results.filter((result) => result !== undefined).length, 1)
@@ -48,6 +52,6 @@ it('atomically consumes a GitHub state once across cache instances without loggi
   )
   assert.deepEqual(getDel.mock.calls, [[key], [key]])
   const logs = JSON.stringify(log.mock.calls)
-  assert.ok(!logs.includes('private-state'))
+  assert.ok(!logs.includes(stateDigest))
   assert.ok(!logs.includes('private-verifier'))
 })

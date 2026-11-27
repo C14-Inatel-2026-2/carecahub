@@ -13,19 +13,27 @@ import {
 } from '@nestjs/common'
 import { ApiResponse } from '@nestjs/swagger'
 import { Throttle } from '@nestjs/throttler'
-import { Request, Response } from 'express'
+import { CookieOptions, Request, Response } from 'express'
 import { ApiController } from '@/infra/controller.decorator'
 import { Public } from '@/infra/public.decorator'
 import { User } from '@/infra/user.decorator'
 import { env } from '@/providers/config/env'
 import { ErrKeys, headersDictionary, UserMetadata } from '@/types'
 import { AuthGuard } from '../../infra/auth.guard'
-import { AuthService } from './auth.service'
+import { AuthService, GITHUB_LINK_TTL } from './auth.service'
 import { type GitHubCallbackQueryDto, GitHubLinkResponseDto } from './dtos/github-link.dto'
 import { LoginDto, LoginResponseDto, TwoFactorAuthDto } from './dtos/login.dto'
 import { GetMeDto, UpdateMeDto } from './dtos/me.dto'
 import { ChangePasswordDto, RecoverPasswordDto, ResetPasswordDto } from './dtos/password.dto'
 import { ConfirmRegistrationDto, RegisterDto, ResendRegistrationCodeDto } from './dtos/register.dto'
+
+const GITHUB_LINK_COOKIE = '__Host-carecahub-github-link-intent'
+const githubLinkCookieOptions: CookieOptions = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'lax',
+  path: '/',
+}
 
 @ApiController('auth', 'Auth')
 export class AuthController {
@@ -158,8 +166,19 @@ export class AuthController {
   @Post('github/link')
   @ApiResponse({ type: GitHubLinkResponseDto })
   @Header('Cache-Control', 'no-store')
-  startGithubLink(@User() user: UserMetadata) {
-    return this.authService.startGithubLink(user)
+  async startGithubLink(
+    @User() user: UserMetadata,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.startGithubLink(user)
+    if (!result.ok) return result
+
+    const { authorizationUrl, linkIntent } = result
+    response.cookie(GITHUB_LINK_COOKIE, linkIntent, {
+      ...githubLinkCookieOptions,
+      maxAge: GITHUB_LINK_TTL,
+    })
+    return { ok: true, authorizationUrl }
   }
 
   @Get('github/callback')
@@ -167,8 +186,16 @@ export class AuthController {
   @Redirect()
   @Header('Cache-Control', 'no-store')
   @Header('Referrer-Policy', 'no-referrer')
-  async githubCallback(@Query() query: GitHubCallbackQueryDto) {
-    const result = await this.authService.completeGithubLink(query)
+  async githubCallback(
+    @Query() query: GitHubCallbackQueryDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.completeGithubLink(
+      query,
+      request.cookies?.[GITHUB_LINK_COOKIE],
+    )
+    response.clearCookie(GITHUB_LINK_COOKIE, githubLinkCookieOptions)
     const url = new URL(`${env.WEB_URL.replace(/\/+$/, '')}/profile`)
     url.search = new URLSearchParams({ github: result }).toString()
     return { url: url.toString() }

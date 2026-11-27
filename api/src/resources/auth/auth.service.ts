@@ -25,12 +25,8 @@ import {
 } from '@/types'
 import { comparePassword, hashPassword } from '@/utils/password'
 import { isUniqueViolation } from '@/utils/query-violations'
-import { IAuthService } from './auth.interface'
-import type {
-  GitHubCallbackQueryDto,
-  GitHubLinkResponseDto,
-  GitHubLinkResult,
-} from './dtos/github-link.dto'
+import { type GitHubLinkStartOutput, IAuthService } from './auth.interface'
+import type { GitHubCallbackQueryDto, GitHubLinkResult } from './dtos/github-link.dto'
 import { LoginDto, LoginResponseDto, LogoutDto, TwoFactorAuthDto } from './dtos/login.dto'
 import { GetMeDto, UpdateMeDto } from './dtos/me.dto'
 import { ChangePasswordDto, RecoverPasswordDto, ResetPasswordDto } from './dtos/password.dto'
@@ -76,7 +72,8 @@ const passwordColumns = {
 
 const REGISTRATION_CODE_TTL = 10 * ONE_MINUTE_IN_MS
 const MAX_REGISTRATION_CODE_ATTEMPTS = 5
-const GITHUB_LINK_TTL = 10 * ONE_MINUTE_IN_MS
+export const GITHUB_LINK_TTL = 10 * ONE_MINUTE_IN_MS
+const GITHUB_LINK_NONCE = /^[A-Za-z0-9_-]{43}$/
 
 type LoggedUserRecord = Pick<
   typeof users.$inferSelect,
@@ -431,7 +428,7 @@ export class AuthService implements IAuthService {
     return { ok: true, ...this.toLoggedUser(user) }
   }
 
-  async startGithubLink(user: UserMetadata): ServiceOutput<GitHubLinkResponseDto> {
+  async startGithubLink(user: UserMetadata): GitHubLinkStartOutput {
     if (user.role !== 'student') return { ok: false, errKey: ErrKeys.forbidden }
 
     const [student] = await this.database.db
@@ -442,6 +439,7 @@ export class AuthService implements IAuthService {
 
     try {
       const state = randomBytes(32).toString('base64url')
+      const linkIntent = randomBytes(32).toString('base64url')
       const codeVerifier = randomBytes(32).toString('base64url')
       const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url')
       const authorizationUrl = this.githubAppService.createUserAuthorizationUrl({
@@ -449,27 +447,42 @@ export class AuthService implements IAuthService {
         codeChallenge,
       })
       const stored = await this.cache.setGithubLink(
-        state,
-        { userId: student.id, codeVerifier },
+        createHash('sha256').update(state).digest('hex'),
+        {
+          userId: student.id,
+          codeVerifier,
+          linkIntentDigest: createHash('sha256').update(linkIntent).digest('hex'),
+        },
         GITHUB_LINK_TTL,
       )
-      if (stored) return { ok: true, authorizationUrl }
+      if (stored) return { ok: true, authorizationUrl, linkIntent }
     } catch {
       this.logger.warn('Could not start GitHub authorization')
     }
     return { ok: false, errKey: ErrKeys.internalServerError }
   }
 
-  async completeGithubLink({
-    state,
-    code,
-    error,
-  }: GitHubCallbackQueryDto): Promise<GitHubLinkResult> {
-    if (typeof state !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(state)) return 'failed'
+  async completeGithubLink(
+    { state, code, error }: GitHubCallbackQueryDto,
+    linkIntent: unknown,
+  ): Promise<GitHubLinkResult> {
+    if (typeof state !== 'string' || !GITHUB_LINK_NONCE.test(state)) return 'failed'
+    if (typeof linkIntent !== 'string' || !GITHUB_LINK_NONCE.test(linkIntent)) return 'failed'
 
     try {
-      const pending = await this.cache.consumeGithubLink(state)
+      const stateDigest = createHash('sha256').update(state).digest('hex')
+      const pending = await this.cache.consumeGithubLink(stateDigest)
       if (!pending) return 'failed'
+
+      const actualDigest = createHash('sha256').update(linkIntent).digest()
+      const expectedDigest = Buffer.from(pending.linkIntentDigest, 'hex')
+      if (
+        expectedDigest.length !== actualDigest.length ||
+        !timingSafeEqual(actualDigest, expectedDigest)
+      ) {
+        return 'failed'
+      }
+
       if (error === 'access_denied') return 'cancelled'
       if (error !== undefined || typeof code !== 'string' || !code) return 'failed'
 
