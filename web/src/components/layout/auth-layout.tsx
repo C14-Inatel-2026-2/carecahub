@@ -96,7 +96,7 @@ export function AuthLayout() {
   const { unreadCount } = useList({
     endpoint: "/notifications",
     params: { skip: 0, take: 100 },
-    disabled: isMockAPIEnabled,
+    disabled: isMockAPIEnabled || !user?.id,
   });
   const { data: currentUser } = useGet("/users/:id", user?.id);
   const avatarUrl = currentUser?.gitHubDetails?.avatarUrl;

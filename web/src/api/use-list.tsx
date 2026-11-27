@@ -75,7 +75,9 @@ export function useList<T extends UseListParams>({
   const userId = useUser((state) => state.user?.id)
   const swrKey: FetcherParams | null = disabled
     ? null
-    : { url: `${endpoint}${buildQueryString(params)}`, userId }
+    : userId
+      ? { url: `${endpoint}${buildQueryString(params)}`, userId }
+      : null
 
   const response = useSWR<PaginateResponse<ResponseTypeMap[T['endpoint']]>>(swrKey)
 
