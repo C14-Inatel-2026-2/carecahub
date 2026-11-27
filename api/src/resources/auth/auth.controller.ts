@@ -26,8 +26,9 @@ import { LoginDto, LoginResponseDto, TwoFactorAuthDto } from './dtos/login.dto'
 import { GetMeDto, UpdateMeDto } from './dtos/me.dto'
 import { ChangePasswordDto, RecoverPasswordDto, ResetPasswordDto } from './dtos/password.dto'
 import { ConfirmRegistrationDto, RegisterDto, ResendRegistrationCodeDto } from './dtos/register.dto'
+import { digestGithubLinkNonce, isGithubLinkNonce } from './github-link-nonce'
 
-const GITHUB_LINK_COOKIE = '__Host-carecahub-github-link-intent'
+const GITHUB_LINK_COOKIE_PREFIX = '__Host-carecahub-github-link-intent-'
 const githubLinkCookieOptions: CookieOptions = {
   httpOnly: true,
   secure: true,
@@ -173,8 +174,8 @@ export class AuthController {
     const result = await this.authService.startGithubLink(user)
     if (!result.ok) return result
 
-    const { authorizationUrl, linkIntent } = result
-    response.cookie(GITHUB_LINK_COOKIE, linkIntent, {
+    const { authorizationUrl, linkIntent, stateDigest } = result
+    response.cookie(`${GITHUB_LINK_COOKIE_PREFIX}${stateDigest}`, linkIntent, {
       ...githubLinkCookieOptions,
       maxAge: GITHUB_LINK_TTL,
     })
@@ -191,13 +192,18 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.authService.completeGithubLink(
+    const cookieName = isGithubLinkNonce(query.state)
+      ? `${GITHUB_LINK_COOKIE_PREFIX}${digestGithubLinkNonce(query.state)}`
+      : undefined
+    const { status, intentConsumed } = await this.authService.completeGithubLink(
       query,
-      request.cookies?.[GITHUB_LINK_COOKIE],
+      cookieName ? request.cookies?.[cookieName] : undefined,
     )
-    response.clearCookie(GITHUB_LINK_COOKIE, githubLinkCookieOptions)
+    if (intentConsumed && cookieName) {
+      response.clearCookie(cookieName, githubLinkCookieOptions)
+    }
     const url = new URL(`${env.WEB_URL.replace(/\/+$/, '')}/profile`)
-    url.search = new URLSearchParams({ github: result }).toString()
+    url.search = new URLSearchParams({ github: status }).toString()
     return { url: url.toString() }
   }
 

@@ -32,7 +32,7 @@ export type CachePayloads = {
     attempts: number
   }
   [CacheKey.recoverPasswordToken]: string
-  [CacheKey.githubLink]: { userId: string; codeVerifier: string; linkIntentDigest: string }
+  [CacheKey.githubLink]: { userId: string; codeVerifier: string }
   [CacheKey.mailMessagesCount]: {
     count: number
     lastMessages: { date: Date }[]

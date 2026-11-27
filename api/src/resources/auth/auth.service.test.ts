@@ -35,11 +35,8 @@ describe('AuthService', () => {
   const githubIdentity = { id: '9007199254740993', login: 'verified-student' }
   const githubStateDigest = createHash('sha256').update(githubState).digest('hex')
   const linkIntent = randomBytes(32).toString('base64url')
-  const githubLinkState = {
-    userId: 'user-1',
-    codeVerifier: 'code-verifier',
-    linkIntentDigest: createHash('sha256').update(linkIntent).digest('hex'),
-  }
+  const githubLinkScope = `${githubStateDigest}:${createHash('sha256').update(linkIntent).digest('hex')}`
+  const githubLinkState = { userId: 'user-1', codeVerifier: 'code-verifier' }
 
   class QueryResult<T> implements PromiseLike<T> {
     constructor(private readonly result: T) {}
@@ -341,24 +338,20 @@ describe('AuthService', () => {
     assert.notEqual(state, new URL(subsequentResult.authorizationUrl).searchParams.get('state'))
 
     const [[cachedState, payload, ttl], [, subsequentPayload]] = cacheSetGithubLink.mock.calls
-    assert.equal(
-      cachedState,
-      createHash('sha256')
-        .update(state ?? '')
-        .digest('hex'),
-    )
+    const stateDigest = createHash('sha256')
+      .update(state ?? '')
+      .digest('hex')
+    const intentDigest = createHash('sha256').update(result.linkIntent).digest('hex')
+    assert.equal(result.stateDigest, stateDigest)
+    assert.equal(cachedState, `${stateDigest}:${intentDigest}`)
     assert.ok(!JSON.stringify(cacheSetGithubLink.mock.calls).includes(state ?? ''))
     assert.match(result.linkIntent, /^[A-Za-z0-9_-]{43}$/)
     assert.notEqual(result.linkIntent, subsequentResult.linkIntent)
     assert.notEqual(result.linkIntent, state)
-    assert.equal(
-      payload.linkIntentDigest,
-      createHash('sha256').update(result.linkIntent).digest('hex'),
-    )
     assert.ok(!JSON.stringify(cacheSetGithubLink.mock.calls).includes(result.linkIntent))
     assert.equal(ttl, 600_000)
     assert.equal(payload.userId, 'user-1')
-    assert.deepEqual(Object.keys(payload).sort(), ['codeVerifier', 'linkIntentDigest', 'userId'])
+    assert.deepEqual(Object.keys(payload).sort(), ['codeVerifier', 'userId'])
     assert.match(payload.codeVerifier, /^[A-Za-z0-9_-]{43}$/)
     assert.notEqual(payload.codeVerifier, subsequentPayload.codeVerifier)
     assert.equal(
@@ -404,15 +397,15 @@ describe('AuthService', () => {
     cacheConsumeGithubLink.mockResolvedValueOnce(githubLinkState)
     queryResults.push([{ id: 'user-1' }])
 
-    assert.equal(
+    assert.deepEqual(
       await service.completeGithubLink({ state: githubState, code: 'oauth-code' }, linkIntent),
-      'connected',
+      { status: 'connected', intentConsumed: true },
     )
-    assert.equal(
+    assert.deepEqual(
       await service.completeGithubLink({ state: githubState, code: 'oauth-code' }, linkIntent),
-      'failed',
+      { status: 'failed', intentConsumed: false },
     )
-    assert.deepEqual(cacheConsumeGithubLink.mock.calls, [[githubStateDigest], [githubStateDigest]])
+    assert.deepEqual(cacheConsumeGithubLink.mock.calls, [[githubLinkScope], [githubLinkScope]])
     assert.deepEqual(exchangeUserAuthorization.mock.calls, [
       [{ code: 'oauth-code', codeVerifier: 'code-verifier' }],
     ])
@@ -430,18 +423,32 @@ describe('AuthService', () => {
     assert.deepEqual(queryCondition.mock.calls[0][0].params, ['user-1', 'student', 'active'])
   })
 
-  it('rejects the same authorization URL in a different browser before exchange or profile write', async () => {
-    cacheConsumeGithubLink.mockResolvedValue(githubLinkState)
+  it('preserves the initiating browser’s pending state when another browser opens its authorization URL', async () => {
+    const pending = new Map([[githubLinkScope, githubLinkState]])
+    cacheConsumeGithubLink.mockImplementation(async (scope: string) => {
+      const result = pending.get(scope)
+      pending.delete(scope)
+      return result
+    })
+    queryResults.push([{ id: 'user-1' }])
     const query = { state: githubState, code: 'oauth-code' }
 
-    assert.equal(await service.completeGithubLink(query, undefined), 'failed')
+    assert.deepEqual(await service.completeGithubLink(query, undefined), {
+      status: 'failed',
+      intentConsumed: false,
+    })
     assert.equal(cacheConsumeGithubLink.mock.calls.length, 0)
-    assert.equal(
+    assert.deepEqual(
       await service.completeGithubLink(query, randomBytes(32).toString('base64url')),
-      'failed',
+      { status: 'failed', intentConsumed: false },
     )
     assert.equal(exchangeUserAuthorization.mock.calls.length, 0)
     assert.equal(updateValues.mock.calls.length, 0)
+    assert.deepEqual(await service.completeGithubLink(query, linkIntent), {
+      status: 'connected',
+      intentConsumed: true,
+    })
+    assert.equal(exchangeUserAuthorization.mock.calls.length, 1)
   })
 
   it('reports a GitHub connection already claimed by a different user as a conflict', async () => {
@@ -449,9 +456,9 @@ describe('AuthService', () => {
     const violation = Object.assign(new Error('duplicate GitHub identity'), { code: '23505' })
     queryResults.push(new DrizzleQueryError('update User', [], violation))
 
-    assert.equal(
+    assert.deepEqual(
       await service.completeGithubLink({ state: githubState, code: 'oauth-code' }, linkIntent),
-      'conflict',
+      { status: 'conflict', intentConsumed: true },
     )
   })
 
@@ -459,34 +466,34 @@ describe('AuthService', () => {
     cacheConsumeGithubLink.mockResolvedValue(githubLinkState)
     queryResults.push([])
 
-    assert.equal(
+    assert.deepEqual(
       await service.completeGithubLink({ state: githubState, code: 'oauth-code' }, linkIntent),
-      'failed',
+      { status: 'failed', intentConsumed: true },
     )
   })
 
   it('fails safely when state is missing, malformed or expired', async () => {
     for (const state of [undefined, [githubState, githubState], githubState]) {
-      assert.equal(
+      assert.deepEqual(
         await service.completeGithubLink({ state, code: 'oauth-code' }, linkIntent),
-        'failed',
+        { status: 'failed', intentConsumed: false },
       )
     }
 
-    assert.deepEqual(cacheConsumeGithubLink.mock.calls, [[githubStateDigest]])
+    assert.deepEqual(cacheConsumeGithubLink.mock.calls, [[githubLinkScope]])
     assert.equal(exchangeUserAuthorization.mock.calls.length, 0)
   })
 
   it('consumes a cancelled authorization without exchanging a code', async () => {
     cacheConsumeGithubLink.mockResolvedValueOnce(githubLinkState)
 
-    assert.equal(
+    assert.deepEqual(
       await service.completeGithubLink({ state: githubState, error: 'access_denied' }, linkIntent),
-      'cancelled',
+      { status: 'cancelled', intentConsumed: true },
     )
-    assert.equal(
+    assert.deepEqual(
       await service.completeGithubLink({ state: githubState, code: 'oauth-code' }, linkIntent),
-      'failed',
+      { status: 'failed', intentConsumed: false },
     )
     assert.equal(exchangeUserAuthorization.mock.calls.length, 0)
   })
@@ -495,9 +502,9 @@ describe('AuthService', () => {
     cacheConsumeGithubLink.mockResolvedValueOnce(githubLinkState)
     exchangeUserAuthorization.mockRejectedValue(new Error('provider details'))
 
-    assert.equal(
+    assert.deepEqual(
       await service.completeGithubLink({ state: githubState, code: 'oauth-code' }, linkIntent),
-      'failed',
+      { status: 'failed', intentConsumed: true },
     )
     assert.equal(updateValues.mock.calls.length, 0)
   })

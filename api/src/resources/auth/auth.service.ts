@@ -25,8 +25,12 @@ import {
 } from '@/types'
 import { comparePassword, hashPassword } from '@/utils/password'
 import { isUniqueViolation } from '@/utils/query-violations'
-import { type GitHubLinkStartOutput, IAuthService } from './auth.interface'
-import type { GitHubCallbackQueryDto, GitHubLinkResult } from './dtos/github-link.dto'
+import {
+  type GitHubLinkCallbackResult,
+  type GitHubLinkStartOutput,
+  IAuthService,
+} from './auth.interface'
+import type { GitHubCallbackQueryDto } from './dtos/github-link.dto'
 import { LoginDto, LoginResponseDto, LogoutDto, TwoFactorAuthDto } from './dtos/login.dto'
 import { GetMeDto, UpdateMeDto } from './dtos/me.dto'
 import { ChangePasswordDto, RecoverPasswordDto, ResetPasswordDto } from './dtos/password.dto'
@@ -37,6 +41,7 @@ import {
   ResendRegistrationCodeDto,
 } from './dtos/register.dto'
 import { AuthTokens, RefreshTokenDto } from './dtos/tokens.dto'
+import { digestGithubLinkNonce, isGithubLinkNonce } from './github-link-nonce'
 
 const sameSiteDict: Record<typeof env.ENV_SCOPE, CookieOptions['sameSite']> = {
   local: 'lax',
@@ -73,7 +78,6 @@ const passwordColumns = {
 const REGISTRATION_CODE_TTL = 10 * ONE_MINUTE_IN_MS
 const MAX_REGISTRATION_CODE_ATTEMPTS = 5
 export const GITHUB_LINK_TTL = 10 * ONE_MINUTE_IN_MS
-const GITHUB_LINK_NONCE = /^[A-Za-z0-9_-]{43}$/
 
 type LoggedUserRecord = Pick<
   typeof users.$inferSelect,
@@ -446,16 +450,14 @@ export class AuthService implements IAuthService {
         state,
         codeChallenge,
       })
+      const stateDigest = digestGithubLinkNonce(state)
+      const intentDigest = digestGithubLinkNonce(linkIntent)
       const stored = await this.cache.setGithubLink(
-        createHash('sha256').update(state).digest('hex'),
-        {
-          userId: student.id,
-          codeVerifier,
-          linkIntentDigest: createHash('sha256').update(linkIntent).digest('hex'),
-        },
+        `${stateDigest}:${intentDigest}`,
+        { userId: student.id, codeVerifier },
         GITHUB_LINK_TTL,
       )
-      if (stored) return { ok: true, authorizationUrl, linkIntent }
+      if (stored) return { ok: true, authorizationUrl, linkIntent, stateDigest }
     } catch {
       this.logger.warn('Could not start GitHub authorization')
     }
@@ -465,26 +467,23 @@ export class AuthService implements IAuthService {
   async completeGithubLink(
     { state, code, error }: GitHubCallbackQueryDto,
     linkIntent: unknown,
-  ): Promise<GitHubLinkResult> {
-    if (typeof state !== 'string' || !GITHUB_LINK_NONCE.test(state)) return 'failed'
-    if (typeof linkIntent !== 'string' || !GITHUB_LINK_NONCE.test(linkIntent)) return 'failed'
+  ): Promise<GitHubLinkCallbackResult> {
+    if (!isGithubLinkNonce(state) || !isGithubLinkNonce(linkIntent)) {
+      return { status: 'failed', intentConsumed: false }
+    }
 
+    let intentConsumed = false
     try {
-      const stateDigest = createHash('sha256').update(state).digest('hex')
-      const pending = await this.cache.consumeGithubLink(stateDigest)
-      if (!pending) return 'failed'
+      const stateDigest = digestGithubLinkNonce(state)
+      const intentDigest = digestGithubLinkNonce(linkIntent)
+      const pending = await this.cache.consumeGithubLink(`${stateDigest}:${intentDigest}`)
+      if (!pending) return { status: 'failed', intentConsumed }
+      intentConsumed = true
 
-      const actualDigest = createHash('sha256').update(linkIntent).digest()
-      const expectedDigest = Buffer.from(pending.linkIntentDigest, 'hex')
-      if (
-        expectedDigest.length !== actualDigest.length ||
-        !timingSafeEqual(actualDigest, expectedDigest)
-      ) {
-        return 'failed'
+      if (error === 'access_denied') return { status: 'cancelled', intentConsumed }
+      if (error !== undefined || typeof code !== 'string' || !code) {
+        return { status: 'failed', intentConsumed }
       }
-
-      if (error === 'access_denied') return 'cancelled'
-      if (error !== undefined || typeof code !== 'string' || !code) return 'failed'
 
       const identity = await this.githubAppService.exchangeUserAuthorization({
         code,
@@ -499,12 +498,12 @@ export class AuthService implements IAuthService {
         })
         .where(this.activeStudent(pending.userId))
         .returning({ id: users.id })
-      return student ? 'connected' : 'failed'
+      return { status: student ? 'connected' : 'failed', intentConsumed }
     } catch (error) {
       const cause = error instanceof DrizzleQueryError ? error.cause : error
-      if (isUniqueViolation(cause)) return 'conflict'
+      if (intentConsumed && isUniqueViolation(cause)) return { status: 'conflict', intentConsumed }
       this.logger.warn('Could not complete GitHub authorization')
-      return 'failed'
+      return { status: 'failed', intentConsumed }
     }
   }
 

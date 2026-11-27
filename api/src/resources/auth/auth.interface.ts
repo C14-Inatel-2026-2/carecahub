@@ -16,7 +16,11 @@ import {
 } from './dtos/register.dto'
 import { AuthTokens, RefreshTokenDto } from './dtos/tokens.dto'
 
-export type GitHubLinkStartOutput = ServiceOutput<GitHubLinkResponseDto & { linkIntent: string }>
+export type GitHubLinkStartOutput = ServiceOutput<
+  GitHubLinkResponseDto & { linkIntent: string; stateDigest: string }
+>
+
+export type GitHubLinkCallbackResult = { status: GitHubLinkResult; intentConsumed: boolean }
 
 export abstract class IAuthService {
   abstract login(input: LoginDto): ServiceOutput<LoginResponseDto>
@@ -30,7 +34,7 @@ export abstract class IAuthService {
   abstract completeGithubLink(
     input: GitHubCallbackQueryDto,
     linkIntent: unknown,
-  ): Promise<GitHubLinkResult>
+  ): Promise<GitHubLinkCallbackResult>
   abstract unlinkGithub(user: UserMetadata): ServiceOutput<unknown>
   abstract updateMe(userId: string, input: UpdateMeDto): ServiceOutput<GetMeDto>
   abstract twoFactorAuth(input: TwoFactorAuthDto): ServiceOutput<AuthTokens>
