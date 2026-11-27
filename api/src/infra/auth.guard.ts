@@ -5,7 +5,7 @@ import { Request } from 'express'
 import { env } from '@/providers/config/env'
 import { AuthService } from '@/resources/auth/auth.service'
 import { headersDictionary } from '@/types'
-import { IS_PUBLIC_KEY } from './public.decorator'
+import { IS_GITHUB_WEBHOOK_KEY, IS_PUBLIC_KEY } from './public.decorator'
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -16,10 +16,11 @@ export class AuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ])
+    const targets = [context.getHandler(), context.getClass()]
+    if (this.reflector.getAllAndOverride<boolean>(IS_GITHUB_WEBHOOK_KEY, targets)) {
+      return true
+    }
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, targets)
 
     const request = context.switchToHttp().getRequest()
     const response = context.switchToHttp().getResponse()

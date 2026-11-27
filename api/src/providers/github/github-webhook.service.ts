@@ -80,7 +80,7 @@ export class GitHubWebhookService {
 
   private verifySignature(rawBody: Buffer, signature: GitHubWebhookInput['signature']): void {
     const secret = env.GITHUB_APP_WEBHOOK_SECRET
-    if (!secret || typeof signature !== 'string' || !/^sha256=[a-f0-9]{64}$/i.test(signature)) {
+    if (!secret || typeof signature !== 'string' || !/^sha256=[a-fA-F0-9]{64}$/.test(signature)) {
       throw new UnauthorizedException('Invalid GitHub webhook signature')
     }
 

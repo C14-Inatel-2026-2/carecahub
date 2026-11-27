@@ -1,6 +1,6 @@
 import { Controller, HttpCode, HttpStatus, Post, type RawBodyRequest, Req } from '@nestjs/common'
 import { type Request, raw } from 'express'
-import { Public } from '@/infra/public.decorator'
+import { PublicGitHubWebhook } from '@/infra/public.decorator'
 import { GitHubWebhookService } from './github-webhook.service'
 
 const GITHUB_WEBHOOK_PATH = '/github/webhooks'
@@ -28,7 +28,7 @@ export class GitHubWebhookController {
   constructor(private readonly service: GitHubWebhookService) {}
 
   @Post()
-  @Public()
+  @PublicGitHubWebhook()
   @HttpCode(HttpStatus.OK)
   receive(@Req() request: RawBodyRequest<Request>) {
     return this.service.receive({

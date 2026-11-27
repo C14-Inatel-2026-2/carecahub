@@ -12,13 +12,13 @@ const push = Buffer.from(
   '{ "installation": { "id": 42 }, "repository": { "id": 123 }, "commits": [{"message":"é"}] }',
 )
 
-function signed(rawBody = push, eventName = 'push'): GitHubWebhookInput {
+function signed(rawBody = push, eventName = 'push') {
   return {
     rawBody,
     signature: `sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`,
     eventName,
     deliveryId,
-  }
+  } satisfies GitHubWebhookInput
 }
 
 function queryText(input: QueryConfig | string): string {
@@ -138,6 +138,26 @@ describe('GitHubWebhookService', () => {
 
     expect(parse.mock.calls.some(([body]) => body === input.rawBody?.toString())).toBe(false)
     expect(query).not.toHaveBeenCalled()
+  })
+
+  it('rejects a valid digest with an uppercase algorithm prefix', async () => {
+    const { rows } = trackDeliveries()
+    const input = signed()
+
+    await expect(
+      service.receive({ ...input, signature: input.signature.replace('sha256=', 'SHA256=') }),
+    ).rejects.toMatchObject({ status: 401 })
+    expect(rows.size).toBe(0)
+  })
+
+  it('accepts uppercase hexadecimal digits with the lowercase algorithm prefix', async () => {
+    trackDeliveries()
+    const input = signed()
+    const [, digest] = input.signature.split('=')
+
+    await expect(
+      service.receive({ ...input, signature: `sha256=${digest.toUpperCase()}` }),
+    ).resolves.toEqual({ duplicate: false, outcome: 'ignored' })
   })
 
   it('fails closed when the webhook secret is absent', async () => {

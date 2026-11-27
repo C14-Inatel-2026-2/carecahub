@@ -1,10 +1,15 @@
 import { IncomingMessage, ServerResponse } from 'node:http'
 import { Socket } from 'node:net'
-import { type RawBodyRequest, RequestMethod } from '@nestjs/common'
+import { type ExecutionContext, type RawBodyRequest, RequestMethod } from '@nestjs/common'
 import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants'
+import { Reflector } from '@nestjs/core'
+import type { JwtService } from '@nestjs/jwt'
 import type { Request, Response } from 'express'
 import { describe, expect, it, vi } from 'vitest'
+import { AuthGuard } from '@/infra/auth.guard'
 import { IS_PUBLIC_KEY } from '@/infra/public.decorator'
+import type { AuthService } from '@/resources/auth/auth.service'
+import { headersDictionary } from '@/types'
 import {
   GitHubWebhookController,
   githubWebhookRawBody,
@@ -21,6 +26,52 @@ describe('GitHubWebhookController', () => {
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, handler)).toBe(true)
     expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toBeUndefined()
     expect(Reflect.getMetadata(GUARDS_METADATA, GitHubWebhookController)).toBeUndefined()
+  })
+
+  it('skips session handling in the global guard before webhook signature validation', async () => {
+    const readCookies = vi.fn(() => ({
+      [headersDictionary.accessToken]: 'expired-access',
+      [headersDictionary.refreshToken]: 'valid-refresh',
+    }))
+    const request: Partial<Request> = {
+      get cookies() {
+        return readCookies()
+      },
+    }
+    const response = new ServerResponse(new IncomingMessage(new Socket()))
+    const verifyAsync = vi.fn(async (token: string) => {
+      if (token === 'expired-access') throw new Error('Expired JWT')
+      return { userId: 'test-user' }
+    })
+    const refresh = vi.fn().mockResolvedValue({
+      accessToken: 'new-access',
+      refreshToken: 'new-refresh',
+    })
+    const setResponseWithTokens = vi.fn(() => response.setHeader('Set-Cookie', 'rotated=1'))
+    const clearTokenCookies = vi.fn(() => response.setHeader('Set-Cookie', 'session=; Max-Age=0'))
+    const guard = new AuthGuard(
+      { verifyAsync } as unknown as JwtService,
+      { refresh, setResponseWithTokens, clearTokenCookies } as unknown as AuthService,
+      new Reflector(),
+    )
+    const context = {
+      getClass: () => GitHubWebhookController,
+      getHandler: () => GitHubWebhookController.prototype.receive,
+      switchToHttp: () => ({
+        getRequest: () => request,
+        getResponse: () => response,
+      }),
+    } as unknown as ExecutionContext
+
+    await expect(guard.canActivate(context)).resolves.toBe(true)
+
+    expect(verifyAsync).not.toHaveBeenCalled()
+    expect(refresh).not.toHaveBeenCalled()
+    expect(readCookies).not.toHaveBeenCalled()
+    expect(setResponseWithTokens).not.toHaveBeenCalled()
+    expect(clearTokenCookies).not.toHaveBeenCalled()
+    expect(response.hasHeader('Set-Cookie')).toBe(false)
+    expect(request.user).toBeUndefined()
   })
 
   it('captures the unparsed bytes and forwards them with unmodified headers', async () => {
