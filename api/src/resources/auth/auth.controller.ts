@@ -1,18 +1,31 @@
-import { Body, Get, Patch, Post, Req, Res, UseGuards } from '@nestjs/common'
+import {
+  Body,
+  Delete,
+  Get,
+  Header,
+  Patch,
+  Post,
+  Query,
+  Redirect,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common'
 import { ApiResponse } from '@nestjs/swagger'
 import { Throttle } from '@nestjs/throttler'
 import { Request, Response } from 'express'
 import { ApiController } from '@/infra/controller.decorator'
 import { Public } from '@/infra/public.decorator'
 import { User } from '@/infra/user.decorator'
+import { env } from '@/providers/config/env'
 import { ErrKeys, headersDictionary, UserMetadata } from '@/types'
 import { AuthGuard } from '../../infra/auth.guard'
 import { AuthService } from './auth.service'
+import { type GitHubCallbackQueryDto, GitHubLinkResponseDto } from './dtos/github-link.dto'
 import { LoginDto, LoginResponseDto, TwoFactorAuthDto } from './dtos/login.dto'
-import { UpdateMeDto } from './dtos/me.dto'
+import { GetMeDto, UpdateMeDto } from './dtos/me.dto'
 import { ChangePasswordDto, RecoverPasswordDto, ResetPasswordDto } from './dtos/password.dto'
 import { ConfirmRegistrationDto, RegisterDto, ResendRegistrationCodeDto } from './dtos/register.dto'
-import { RefreshTokenResponseDto } from './dtos/tokens.dto'
 
 @ApiController('auth', 'Auth')
 export class AuthController {
@@ -94,7 +107,7 @@ export class AuthController {
 
   @Post('refresh-token')
   @Public()
-  @ApiResponse({ type: RefreshTokenResponseDto })
+  @ApiResponse({ type: GetMeDto })
   async refreshToken(@Res({ passthrough: true }) response: Response, @Req() request: Request) {
     const oldRefreshToken = request.cookies?.[headersDictionary.refreshToken]
     if (!oldRefreshToken) {
@@ -131,6 +144,7 @@ export class AuthController {
 
   @UseGuards(AuthGuard)
   @Get('me')
+  @ApiResponse({ type: GetMeDto })
   async me(@User() user: UserMetadata) {
     return this.authService.me(user.userId)
   }
@@ -139,6 +153,30 @@ export class AuthController {
   @Patch('me')
   async updateMe(@User() user: UserMetadata, @Body() body: UpdateMeDto) {
     return this.authService.updateMe(user.userId, body)
+  }
+
+  @Post('github/link')
+  @ApiResponse({ type: GitHubLinkResponseDto })
+  @Header('Cache-Control', 'no-store')
+  startGithubLink(@User() user: UserMetadata) {
+    return this.authService.startGithubLink(user)
+  }
+
+  @Get('github/callback')
+  @Public()
+  @Redirect()
+  @Header('Cache-Control', 'no-store')
+  @Header('Referrer-Policy', 'no-referrer')
+  async githubCallback(@Query() query: GitHubCallbackQueryDto) {
+    const result = await this.authService.completeGithubLink(query)
+    const url = new URL(`${env.WEB_URL.replace(/\/+$/, '')}/profile`)
+    url.search = new URLSearchParams({ github: result }).toString()
+    return { url: url.toString() }
+  }
+
+  @Delete('github/link')
+  unlinkGithub(@User() user: UserMetadata) {
+    return this.authService.unlinkGithub(user)
   }
 
   @Post('recover-password')

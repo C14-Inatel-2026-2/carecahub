@@ -1,13 +1,14 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { classrooms, users } from '@db'
 import { Injectable, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, DrizzleQueryError, eq, isNull } from 'drizzle-orm'
 import { CookieOptions, Request as ExpressRequest, Response } from 'express'
 import { CacheService } from '@/providers/cache/cache.service'
 import { CacheKey } from '@/providers/cache/cache.types'
 import { env } from '@/providers/config/env'
 import { DrizzleService } from '@/providers/database/drizzle.service'
+import { GitHubAppService } from '@/providers/github/github-app.service'
 import { CustomLogger } from '@/providers/logger/custom-logger.service'
 import { LoggerFactory } from '@/providers/logger/logger-factory.service'
 import { MailService } from '@/providers/mail/mail.service'
@@ -23,7 +24,13 @@ import {
   UserMetadata,
 } from '@/types'
 import { comparePassword, hashPassword } from '@/utils/password'
+import { isUniqueViolation } from '@/utils/query-violations'
 import { IAuthService } from './auth.interface'
+import type {
+  GitHubCallbackQueryDto,
+  GitHubLinkResponseDto,
+  GitHubLinkResult,
+} from './dtos/github-link.dto'
 import { LoginDto, LoginResponseDto, LogoutDto, TwoFactorAuthDto } from './dtos/login.dto'
 import { GetMeDto, UpdateMeDto } from './dtos/me.dto'
 import { ChangePasswordDto, RecoverPasswordDto, ResetPasswordDto } from './dtos/password.dto'
@@ -49,6 +56,7 @@ const publicColumns = {
   role: users.role,
   groupId: users.groupId,
   githubName: users.githubName,
+  githubUserId: users.githubUserId,
   status: users.status,
   two_factor: users.two_factor,
   createdAt: users.createdAt,
@@ -68,6 +76,7 @@ const passwordColumns = {
 
 const REGISTRATION_CODE_TTL = 10 * ONE_MINUTE_IN_MS
 const MAX_REGISTRATION_CODE_ATTEMPTS = 5
+const GITHUB_LINK_TTL = 10 * ONE_MINUTE_IN_MS
 
 type LoggedUserRecord = Pick<
   typeof users.$inferSelect,
@@ -77,6 +86,8 @@ type LoggedUserRecord = Pick<
   | 'email'
   | 'role'
   | 'status'
+  | 'githubName'
+  | 'githubUserId'
   | 'two_factor'
   | 'createdAt'
   | 'updatedAt'
@@ -95,6 +106,7 @@ export class AuthService implements IAuthService {
     private jwtService: JwtService,
     private mailService: MailService,
     loggerFactory: LoggerFactory,
+    private readonly githubAppService: GitHubAppService,
   ) {
     this.logger = loggerFactory.create(AuthService.name)
   }
@@ -108,6 +120,8 @@ export class AuthService implements IAuthService {
       role: user.role,
       status: user.status,
       twoFactor: user.two_factor,
+      githubName: user.githubName,
+      githubConnected: user.githubUserId !== null,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
       deletedAt: user.deletedAt ?? undefined,
@@ -415,6 +429,91 @@ export class AuthService implements IAuthService {
     }
 
     return { ok: true, ...this.toLoggedUser(user) }
+  }
+
+  async startGithubLink(user: UserMetadata): ServiceOutput<GitHubLinkResponseDto> {
+    if (user.role !== 'student') return { ok: false, errKey: ErrKeys.forbidden }
+
+    const [student] = await this.database.db
+      .select({ id: users.id })
+      .from(users)
+      .where(this.activeStudent(user.userId))
+    if (!student) return { ok: false, errKey: ErrKeys.forbidden }
+
+    try {
+      const state = randomBytes(32).toString('base64url')
+      const codeVerifier = randomBytes(32).toString('base64url')
+      const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url')
+      const authorizationUrl = this.githubAppService.createUserAuthorizationUrl({
+        state,
+        codeChallenge,
+      })
+      const stored = await this.cache.setGithubLink(
+        state,
+        { userId: student.id, codeVerifier },
+        GITHUB_LINK_TTL,
+      )
+      if (stored) return { ok: true, authorizationUrl }
+    } catch {
+      this.logger.warn('Could not start GitHub authorization')
+    }
+    return { ok: false, errKey: ErrKeys.internalServerError }
+  }
+
+  async completeGithubLink({
+    state,
+    code,
+    error,
+  }: GitHubCallbackQueryDto): Promise<GitHubLinkResult> {
+    if (typeof state !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(state)) return 'failed'
+
+    try {
+      const pending = await this.cache.consumeGithubLink(state)
+      if (!pending) return 'failed'
+      if (error === 'access_denied') return 'cancelled'
+      if (error !== undefined || typeof code !== 'string' || !code) return 'failed'
+
+      const identity = await this.githubAppService.exchangeUserAuthorization({
+        code,
+        codeVerifier: pending.codeVerifier,
+      })
+      const [student] = await this.database.db
+        .update(users)
+        .set({
+          githubUserId: BigInt(identity.id),
+          githubName: identity.login,
+          githubLinkedAt: new Date(),
+        })
+        .where(this.activeStudent(pending.userId))
+        .returning({ id: users.id })
+      return student ? 'connected' : 'failed'
+    } catch (error) {
+      const cause = error instanceof DrizzleQueryError ? error.cause : error
+      if (isUniqueViolation(cause)) return 'conflict'
+      this.logger.warn('Could not complete GitHub authorization')
+      return 'failed'
+    }
+  }
+
+  async unlinkGithub(user: UserMetadata): ServiceOutput<unknown> {
+    if (user.role !== 'student') return { ok: false, errKey: ErrKeys.forbidden }
+
+    const [student] = await this.database.db
+      .update(users)
+      .set({ githubUserId: null, githubLinkedAt: null })
+      .where(this.activeStudent(user.userId))
+      .returning({ id: users.id })
+
+    return student ? { ok: true } : { ok: false, errKey: ErrKeys.forbidden }
+  }
+
+  private activeStudent(userId: string) {
+    return and(
+      eq(users.id, userId),
+      eq(users.role, 'student'),
+      eq(users.status, 'active'),
+      isNull(users.deletedAt),
+    )
   }
 
   async updateMe(userId: string, input: UpdateMeDto): ServiceOutput<GetMeDto> {

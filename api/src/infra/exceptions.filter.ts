@@ -58,10 +58,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const isServerError = statusCode >= 500
     const backupErrKey = statusCode > 499 ? ErrKeys.internalServerError : ErrKeys.badRequest
 
+    const path = request.route?.path === '/auth/github/callback' ? request.path : request.url
+
     const summary = {
       statusCode,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path,
       correlationId,
       errKey: exceptionResponse?.errKey || backupErrKey,
       message: exceptionResponse?.message || 'Internal server error',
@@ -71,7 +73,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const serverErrorSummary = {
       statusCode,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path,
       correlationId,
       errKey: ErrKeys.internalServerError,
       message: 'Internal server error',

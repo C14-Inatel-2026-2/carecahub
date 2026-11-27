@@ -37,6 +37,12 @@ export class LoggedUser {
   @ApiProperty({ example: false })
   twoFactor: boolean
 
+  @ApiProperty({ type: String, nullable: true })
+  githubName: string | null
+
+  @ApiProperty({ example: false })
+  githubConnected: boolean
+
   @ApiProperty()
   createdAt: Date
 

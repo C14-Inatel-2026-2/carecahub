@@ -14,7 +14,9 @@ export class LoggingInterceptor implements NestInterceptor {
   }
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<Response> {
-    const { method, url, user, headers } = context.switchToHttp().getRequest<Request>()
+    const request = context.switchToHttp().getRequest<Request>()
+    const { method, user, headers } = request
+    const url = request.route?.path === '/auth/github/callback' ? request.path : request.url
 
     this.logger.log(`Starting request "${method} ${url}"`)
 

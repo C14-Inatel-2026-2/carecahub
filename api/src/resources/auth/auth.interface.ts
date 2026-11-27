@@ -1,5 +1,10 @@
 import { Request as ExpressRequest, Response } from 'express'
 import { ServiceOutput, UserMetadata } from '@/types'
+import type {
+  GitHubCallbackQueryDto,
+  GitHubLinkResponseDto,
+  GitHubLinkResult,
+} from './dtos/github-link.dto'
 import { LoginDto, LoginResponseDto, LogoutDto, TwoFactorAuthDto } from './dtos/login.dto'
 import { GetMeDto, UpdateMeDto } from './dtos/me.dto'
 import { RecoverPasswordDto, ResetPasswordDto } from './dtos/password.dto'
@@ -19,6 +24,9 @@ export abstract class IAuthService {
     input: ResendRegistrationCodeDto,
   ): ServiceOutput<RegistrationStartResponse>
   abstract me(userId: string): ServiceOutput<GetMeDto>
+  abstract startGithubLink(user: UserMetadata): ServiceOutput<GitHubLinkResponseDto>
+  abstract completeGithubLink(input: GitHubCallbackQueryDto): Promise<GitHubLinkResult>
+  abstract unlinkGithub(user: UserMetadata): ServiceOutput<unknown>
   abstract updateMe(userId: string, input: UpdateMeDto): ServiceOutput<GetMeDto>
   abstract twoFactorAuth(input: TwoFactorAuthDto): ServiceOutput<AuthTokens>
   abstract refresh(
