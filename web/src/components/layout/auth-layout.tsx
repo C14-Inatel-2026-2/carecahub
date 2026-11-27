@@ -58,6 +58,7 @@ export const pagesByRole: Record<UserRole, AppRoute[]> = {
     appRoutes.projects,
     appRoutes.groups,
     appRoutes.classrooms,
+    appRoutes.githubIntegration,
   ],
   teacher: [
     ...commonPages,
@@ -66,6 +67,7 @@ export const pagesByRole: Record<UserRole, AppRoute[]> = {
     appRoutes.projects,
     appRoutes.groups,
     appRoutes.classrooms,
+    appRoutes.githubIntegration,
   ],
   mentor: [
     ...commonPages,
@@ -73,6 +75,7 @@ export const pagesByRole: Record<UserRole, AppRoute[]> = {
     appRoutes.projects,
     appRoutes.groups,
     appRoutes.classrooms,
+    appRoutes.githubIntegration,
   ],
   student: [...commonPages, appRoutes.myProject, appRoutes.createMyProject],
 };

@@ -9,6 +9,7 @@ import type {
   ProjectActivityDelivery,
 } from '@/types/activity'
 import type { PaginateParams, PaginateResponse } from '@/types/api'
+import type { GitHubIntegrationStatus } from '@/types/github-integration'
 import type { GetGroupResponse } from '@/types/group'
 import type { Notification } from '@/types/notification'
 import type { GetProjectResponse, ProjectContribution } from '@/types/project'
@@ -51,6 +52,7 @@ type ResponseTypeMap = {
   '/classrooms': Classroom
   '/classrooms/:id': Classroom
   '/classrooms/registration-options': ClassroomOption[]
+  '/github/integration': GitHubIntegrationStatus
 }
 
 /**

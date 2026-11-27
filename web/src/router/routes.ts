@@ -14,6 +14,7 @@ export const appRoutes = {
   activities: "/activities",
   createActivity: "/activities/new",
   classrooms: '/classrooms',
+  githubIntegration: "/github-integration",
 } as const satisfies Record<string, `/${string}`>;
 
 export type AppRoute = (typeof appRoutes)[keyof typeof appRoutes];

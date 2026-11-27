@@ -14,6 +14,7 @@ import type {
   RegistrationVerificationResponse,
   TwoFactorAuthRequest,
 } from "@/types/auth";
+import type { GitHubRepositorySyncResult } from "@/types/github-integration";
 import type {
   CreateGroupRequest,
   Group,
@@ -58,6 +59,10 @@ export type WriterMap = {
       size: number;
       isPublic: boolean;
     };
+  };
+  "POST /github/integration/repositories/sync": {
+    body: void;
+    response: { data: GitHubRepositorySyncResult[] };
   };
   "POST /activities": { body: ActivityFormRequest; response: Activity };
   "PATCH /activities/:id": {

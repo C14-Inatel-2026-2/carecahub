@@ -15,6 +15,7 @@ import {
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useList } from "@/api";
+import { GitHubIcon } from "@/components/icons/github-icon";
 import { Button } from "@/components/ui/button";
 import {
   Sidebar,
@@ -208,6 +209,19 @@ export function AppSidebar({
               >
                 <ClipboardList />
                 <span>Atividades</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
+          {pagesByRole[user.role].includes(appRoutes.githubIntegration) && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={location.pathname === appRoutes.githubIntegration}
+                tooltip="Integração GitHub"
+                className="h-12 px-2.5 font-normal text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:bg-sidebar-accent/70 data-active:font-normal data-active:text-sidebar-accent-foreground [&>svg]:text-icon-muted data-active:[&>svg]:text-icon-accent [&_svg]:size-6 group-data-[collapsible=icon]:h-12! group-data-[collapsible=icon]:w-10!"
+                render={<Link to={appRoutes.githubIntegration} />}
+              >
+                <GitHubIcon />
+                <span>Integração GitHub</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}

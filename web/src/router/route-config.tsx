@@ -5,6 +5,7 @@ import { ActivityComposerPage } from "@/modules/activities/activity-composer-pag
 import { ActivityDetailsPage } from "@/modules/activities/activity-details-page";
 import { ActivityGroupDeliveryPage } from "@/modules/activities/activity-group-delivery-page";
 import { LoginPage } from "@/modules/auth/login-page";
+import { GitHubIntegrationPage } from "@/modules/github-integration/github-integration-page";
 import { GroupsPage } from "@/modules/groups/groups-page";
 import { HomePage } from "@/modules/home/home-page";
 import { MentorsPage } from "@/modules/mentors/mentors-page";
@@ -68,6 +69,10 @@ export const appRouterRoutes = [
       {
         path: appRoutes.profile,
         children: [{ index: true, Component: MyProfilePage }],
+      },
+      {
+        path: appRoutes.githubIntegration,
+        children: [{ index: true, Component: GitHubIntegrationPage }],
       },
       {
         path: appRoutes.notifications,
