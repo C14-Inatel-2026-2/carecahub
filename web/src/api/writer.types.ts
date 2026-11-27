@@ -114,6 +114,14 @@ export type WriterMap = {
     body: { token: string; password: string };
     response: { message: string };
   };
+  "POST /auth/github/link": {
+    body: void;
+    response: { authorizationUrl: string };
+  };
+  "DELETE /auth/github/link": {
+    body: void;
+    response: { ok: true };
+  };
   "POST /auth/change-password": {
     body: { oldPassword: string; newPassword: string };
     response: { message: string };

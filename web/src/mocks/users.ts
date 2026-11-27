@@ -9,24 +9,32 @@ export const mockAuthUsers = [
     name: 'Admin CarecaHub',
     email: 'admin@carecahub.com',
     role: 'admin',
+    githubName: null,
+    githubConnected: false,
   },
   {
     id: 'mock-teacher',
     name: 'Prof. CarecaHub',
     email: 'professor@carecahub.com',
     role: 'teacher',
+    githubName: null,
+    githubConnected: false,
   },
   {
     id: 'mock-mentor',
     name: 'Mon. CarecaHub',
     email: 'monitor@carecahub.com',
     role: 'mentor',
+    githubName: null,
+    githubConnected: false,
   },
   {
     id: 'mock-student',
     name: 'Aluno CarecaHub',
     email: 'aluno@carecahub.com',
     role: 'student',
+    githubName: null,
+    githubConnected: false,
   },
 ] as const satisfies readonly LoggedUser[]
 

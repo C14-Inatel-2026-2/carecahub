@@ -16,7 +16,13 @@ import { type User, userRoleLabels } from "@/types/user";
 import { useUser } from "@/stores/use-user";
 import { useIsMobile } from "@/lib/use-mobile";
 
-export function ProfileDetails({ user }: { user: User }) {
+export function ProfileDetails({
+  user,
+  githubConnection,
+}: {
+  user: User;
+  githubConnection?: ReactNode;
+}) {
   const { user: loggedUser } = useUser();
   const github = user.gitHubDetails;
   const createdAt = github?.createdAt ? new Date(github.createdAt) : null;
@@ -81,6 +87,7 @@ export function ProfileDetails({ user }: { user: User }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5 mt-2">
+          {githubConnection}
           {github ? (
             <>
               <div className="flex flex-col gap-4 items-center sm:flex-row sm:items-start">

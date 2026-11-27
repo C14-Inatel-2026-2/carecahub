@@ -14,6 +14,8 @@ const student: LoggedUser = {
   name: 'Student',
   email: 'student@example.com',
   role: 'student',
+  githubName: null,
+  githubConnected: false,
 }
 
 function activity(overrides: Partial<Activity>): Activity {
