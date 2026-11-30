@@ -65,7 +65,13 @@ describe('ProjectCard', () => {
       groupWithProject({
         repositoryType: 'monorepo',
         repositories: [
-          { id: 'repo-1', url: 'https://github.com/acme/app', commitCount: 20, branchCount: 3 },
+          {
+            id: 'repo-1',
+            url: 'https://github.com/acme/app',
+            githubIntegrated: true,
+            commitCount: 20,
+            branchCount: 3,
+          },
         ],
       })
     )
@@ -81,8 +87,20 @@ describe('ProjectCard', () => {
       groupWithProject({
         repositoryType: 'multirepo',
         repositories: [
-          { id: 'repo-1', url: 'https://github.com/acme/web', commitCount: 12, branchCount: 2 },
-          { id: 'repo-2', url: 'https://github.com/acme/api', commitCount: 8, branchCount: 1 },
+          {
+            id: 'repo-1',
+            url: 'https://github.com/acme/web',
+            githubIntegrated: true,
+            commitCount: 12,
+            branchCount: 2,
+          },
+          {
+            id: 'repo-2',
+            url: 'https://github.com/acme/api',
+            githubIntegrated: true,
+            commitCount: 8,
+            branchCount: 1,
+          },
         ],
       })
     )

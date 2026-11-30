@@ -1,6 +1,7 @@
 import { constants, createPrivateKey, sign } from 'node:crypto'
 import { config } from 'dotenv'
 import z from 'zod'
+import { GITHUB_CALLBACK_PATH } from '@/infra/github-callback-path'
 
 if (process.env.NODE_ENV === 'test') {
   config({ path: '.env.test', quiet: true })
@@ -25,7 +26,8 @@ const appPrivateKey = z.string().transform((value) => value.replace(/\\r\\n|\\n/
 function canSignWithRsaPrivateKey(pem: string): boolean {
   try {
     const key = createPrivateKey(pem)
-    if (key.asymmetricKeyType !== 'rsa') return false
+    if (key.asymmetricKeyType !== 'rsa' || (key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048)
+      return false
 
     sign('RSA-SHA256', Buffer.alloc(0), { key, padding: constants.RSA_PKCS1_PADDING })
     return true
@@ -112,12 +114,31 @@ const envSchema = z
         }
       }
 
+      if (scope === 'production' && settings.GITHUB_APP_CALLBACK_URL !== undefined) {
+        const api = URL.parse(settings.API_URL)
+        if (
+          api?.protocol !== 'https:' ||
+          api.username ||
+          api.password ||
+          api.search ||
+          api.hash ||
+          settings.GITHUB_APP_CALLBACK_URL !==
+            `${api.href.replace(/\/+$/, '')}${GITHUB_CALLBACK_PATH}`
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['GITHUB_APP_CALLBACK_URL'],
+            message: 'Must match the HTTPS GitHub callback on API_URL',
+          })
+        }
+      }
+
       const privateKey = settings.GITHUB_APP_PRIVATE_KEY
       if (privateKey !== undefined && !canSignWithRsaPrivateKey(privateKey)) {
         ctx.addIssue({
           code: 'custom',
           path: ['GITHUB_APP_PRIVATE_KEY'],
-          message: 'Must be a valid RSA private key in PEM format',
+          message: 'Must be a valid RSA private key in PEM format with at least 2048 bits',
         })
       }
     }

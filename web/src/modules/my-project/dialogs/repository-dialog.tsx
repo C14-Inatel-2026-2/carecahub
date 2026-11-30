@@ -65,7 +65,12 @@ export function RepositoryDialog({
       form.setError('root', { message: result.error.message })
       return
     }
-    toast.success(repository ? 'Repositório atualizado' : 'Repositório cadastrado')
+    toast.success(repository ? 'Repositório atualizado' : 'Repositório cadastrado', {
+      description:
+        result.data.githubIntegrated === false
+          ? 'Integração pendente. Peça à equipe para conferir o acesso do GitHub App ao repositório.'
+          : undefined,
+    })
     if (!repository) form.reset()
     setOpen(false)
     onSaved()

@@ -26,6 +26,7 @@ import {
 import { comparePassword, hashPassword } from '@/utils/password'
 import { isUniqueViolation } from '@/utils/query-violations'
 import {
+  type GitHubLinkBootstrapOutput,
   type GitHubLinkCallbackResult,
   type GitHubLinkStartOutput,
   IAuthService,
@@ -123,6 +124,7 @@ export class AuthService implements IAuthService {
       twoFactor: user.two_factor,
       githubName: user.githubName,
       githubConnected: user.githubUserId !== null,
+      githubAppEnabled: env.GITHUB_APP_ENABLED,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
       deletedAt: user.deletedAt ?? undefined,
@@ -433,7 +435,8 @@ export class AuthService implements IAuthService {
   }
 
   async startGithubLink(user: UserMetadata): GitHubLinkStartOutput {
-    if (user.role !== 'student') return { ok: false, errKey: ErrKeys.forbidden }
+    if (!env.GITHUB_APP_ENABLED || user.role !== 'student')
+      return { ok: false, errKey: ErrKeys.forbidden }
 
     const [student] = await this.database.db
       .select({ id: users.id })
@@ -442,6 +445,22 @@ export class AuthService implements IAuthService {
     if (!student) return { ok: false, errKey: ErrKeys.forbidden }
 
     try {
+      const ticket = randomBytes(32).toString('base64url')
+      await this.cache.setGithubLinkTicket(digestGithubLinkNonce(ticket), student.id, 60_000)
+      const bootstrapUrl = `${env.API_URL.replace(/\/+$/, '')}/auth/github/link/bootstrap`
+      return { ok: true, ticket, bootstrapUrl }
+    } catch {
+      return { ok: false, errKey: ErrKeys.internalServerError }
+    }
+  }
+
+  async bootstrapGithubLink(ticket: unknown): GitHubLinkBootstrapOutput {
+    if (!env.GITHUB_APP_ENABLED || !isGithubLinkNonce(ticket)) {
+      return { ok: false, errKey: ErrKeys.forbidden }
+    }
+    try {
+      const userId = await this.cache.consumeGithubLinkTicket(digestGithubLinkNonce(ticket))
+      if (!userId) return { ok: false, errKey: ErrKeys.forbidden }
       const state = randomBytes(32).toString('base64url')
       const linkIntent = randomBytes(32).toString('base64url')
       const codeVerifier = randomBytes(32).toString('base64url')
@@ -454,7 +473,7 @@ export class AuthService implements IAuthService {
       const intentDigest = digestGithubLinkNonce(linkIntent)
       const stored = await this.cache.setGithubLink(
         `${stateDigest}:${intentDigest}`,
-        { userId: student.id, codeVerifier },
+        { userId, codeVerifier },
         GITHUB_LINK_TTL,
       )
       if (stored) return { ok: true, authorizationUrl, linkIntent, stateDigest }

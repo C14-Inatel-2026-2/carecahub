@@ -43,6 +43,9 @@ export class LoggedUser {
   @ApiProperty({ example: false })
   githubConnected: boolean
 
+  @ApiProperty({ example: true })
+  githubAppEnabled: boolean
+
   @ApiProperty()
   createdAt: Date
 

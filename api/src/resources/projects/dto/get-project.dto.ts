@@ -11,6 +11,9 @@ export class ProjectRepositoryDto {
   url: string
 
   @ApiProperty()
+  githubIntegrated: boolean
+
+  @ApiProperty()
   ownerId: string
 
   @ApiProperty()

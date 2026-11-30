@@ -57,6 +57,7 @@ describe('GetProjectDto', () => {
       {
         id: 'repo-1',
         url: 'https://github.com/acme/web',
+        githubIntegrated: true,
         ownerId: 'owner-id',
         projectId: 'project-id',
         commitCount: 12,
@@ -67,6 +68,7 @@ describe('GetProjectDto', () => {
       {
         id: 'repo-2',
         url: 'https://github.com/acme/api',
+        githubIntegrated: true,
         ownerId: 'owner-id',
         projectId: 'project-id',
         commitCount: 8,

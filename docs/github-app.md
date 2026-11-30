@@ -80,9 +80,18 @@ o que deve ser obtido nas etapas anteriores.
 Com `ENV_SCOPE=production`, a API encerra a inicialização se o App estiver
 desativado ou se a configuração exigida estiver ausente ou for inválida. A
 validação de inicialização confere a configuração local, incluindo se a chave
-PEM consegue assinar com RSA. A comunicação com o GitHub é verificada quando a
+PEM consegue assinar com RSA de pelo menos 2048 bits e se o callback HTTPS corresponde à URL da API. A comunicação com o GitHub é verificada quando a
 integração é usada. Nos escopos `local` e `test`, mantenha
 `GITHUB_APP_ENABLED=false` e deixe as sete variáveis do App sem definir.
+
+Nos hosts Render separados do README, o cookie de sessão de produção usa
+`SameSite=Strict`. Publique as requisições autenticadas da interface pela sua
+própria origem. Por exemplo, configure `VITE_API_URL=/api` no build da
+interface e encaminhe `/api/*` à API por proxy HTTPS, preservando método,
+corpo e `Set-Cookie`. Configure `DOMAIN_URL` da API com a origem da
+interface para esse proxy. Mantenha `API_URL` e o callback no host público
+da API. O ticket de vínculo atravessa os hosts sem enviar o cookie de
+sessão para o GitHub.
 
 Aplique as migrações com `pnpm db:m` no diretório `api/` antes de publicar a
 nova versão. Mantenha a chave privada e os segredos no ambiente da API.
@@ -91,8 +100,10 @@ nova versão. Mantenha a chave privada e os segredos no ambiente da API.
 
 1. Entre no CarecaHub como administrador, professor ou monitor. No menu
    lateral, abra **Integração GitHub**. **Instalação** indica se a integração
-   está configurada na API. **Última entrega** indica quando ela recebeu o
-   webhook mais recente.
+   está configurada na API. Após a primeira entrega de ciclo de vida da
+   instalação configurada, o painel exibe **Ativa**, **Suspensa**, **Removida**
+   ou **Restabelecida**. Até lá, exibe **Aguardando confirmação**.
+   **Última entrega** indica quando a API recebeu o webhook mais recente.
 2. Clique em **Sincronizar repositórios**. A operação verifica em lote os
    repositórios ativos dos projetos ativos, inclusive os já integrados, e
    mostra o resultado por repositório. Para **Fora da instalação**, confira a
@@ -106,7 +117,10 @@ nova versão. Mantenha a chave privada e os segredos no ambiente da API.
 4. Use uma conta de aluno cujo usuário do GitHub já tenha aceitado o convite
    para a organização proprietária do App. Em **Meu perfil** →
    **Conectar GitHub**, autorize o App com esse usuário e confirme que o
-   CarecaHub exibe a conta conectada.
+   CarecaHub exibe a conta conectada. Ao iniciar o vínculo, a interface
+   envia um ticket de uso único por navegação do navegador à API. A API
+   valida a origem da interface, grava o cookie de vínculo e redireciona
+   ao GitHub. O retorno precisa usar o mesmo host público da API.
 
 Depois de validar a integração, remova a variável do PAT antigo do ambiente
 da API. O titular do PAT deve excluí-lo no GitHub em **Settings** →

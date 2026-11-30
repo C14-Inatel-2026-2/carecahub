@@ -160,6 +160,9 @@ export function MyProjectPage() {
                             <GitHubIcon className="size-5" />
                             <span className="truncate">{repository.url}</span>
                           </a>
+                          {repository.githubIntegrated === false && (
+                            <span className="text-sm text-muted-foreground">Integração pendente</span>
+                          )}
                           <div className="flex gap-2">
                             <RepositoryDialog
                               group={group}

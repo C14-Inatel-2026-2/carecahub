@@ -2,7 +2,10 @@ import { ApiProperty } from '@nestjs/swagger'
 
 export class GitHubLinkResponseDto {
   @ApiProperty()
-  authorizationUrl: string
+  ticket: string
+
+  @ApiProperty()
+  bootstrapUrl: string
 }
 
 export interface GitHubCallbackQueryDto {

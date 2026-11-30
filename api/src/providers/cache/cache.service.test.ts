@@ -50,7 +50,19 @@ it('atomically consumes a GitHub state once across cache instances without loggi
     payload,
   )
   assert.deepEqual(getDel.mock.calls, [[key], [key]])
+  const ticketDigest = 'c'.repeat(64)
+  const ticketKey = `${env.ENV_SCOPE}:githubLink:ticket:${ticketDigest}`
+  await firstInstance.setGithubLinkTicket(ticketDigest, 'student-id', 60_000)
+  assert.deepEqual(set.mock.calls.at(-1), [ticketKey, 'student-id', { PX: 60_000 }])
+  assert.deepEqual(
+    await Promise.all([
+      firstInstance.consumeGithubLinkTicket(ticketDigest),
+      secondInstance.consumeGithubLinkTicket(ticketDigest),
+    ]),
+    ['student-id', null],
+  )
   const logs = JSON.stringify(log.mock.calls)
+  assert.ok(!logs.includes(ticketDigest))
   assert.ok(!logs.includes(scope))
   assert.ok(!logs.includes('private-verifier'))
 })

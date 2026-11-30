@@ -16,6 +16,7 @@ const student: LoggedUser = {
   role: 'student',
   githubName: null,
   githubConnected: false,
+  githubAppEnabled: false,
 }
 
 function activity(overrides: Partial<Activity>): Activity {

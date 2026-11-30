@@ -17,6 +17,7 @@ const lastWebhookAt = '2026-11-26T17:30:00.000Z'
 const status = {
   ok: true,
   installationConfigured: true,
+  installationState: 'active',
   lastWebhookAt,
   integratedCount: 3,
   pendingRepositories: [
@@ -101,7 +102,7 @@ describe('Integração GitHub', () => {
       expect(screen.getByRole('link', { name: 'Integração GitHub' }).getAttribute('href')).toBe(
         integrationPath
       )
-      expect(await screen.findByText('Configurada')).toBeTruthy()
+      expect(await screen.findByText('Ativa')).toBeTruthy()
       expect(
         screen.getByText(new Date(lastWebhookAt).toLocaleString('pt-BR')).getAttribute('datetime')
       ).toBe(lastWebhookAt)
@@ -116,6 +117,16 @@ describe('Integração GitHub', () => {
       expect(within(pending).getAllByRole('link')).toHaveLength(1)
     }
   )
+
+  it.each([
+    ['suspended', 'Suspensa'],
+    ['removed', 'Removida'],
+    ['restored', 'Restabelecida'],
+    ['unknown', 'Aguardando confirmação'],
+  ])('shows the last installation transition (%s)', async (installationState, label) => {
+    openIntegration('admin', { initialStatus: { ...status, installationState } })
+    expect(await screen.findByText(label)).toBeTruthy()
+  })
 
   it('shows an unconfigured installation with no deliveries or pending repositories', async () => {
     openIntegration('teacher', {
@@ -154,9 +165,13 @@ describe('Integração GitHub', () => {
         Response.json({
           ok: true,
           data: [
-            { repositoryId: 'repo-1', status: 'integrated' },
-            { repositoryId: 'repo-2', status: 'outsideInstallation' },
-            { repositoryId: 'repo-3', status: 'error' },
+            { repositoryId: 'repo-1', url: pendingUrl, status: 'integrated' },
+            {
+              repositoryId: 'previously-integrated',
+              url: 'https://github.com/acme/removed',
+              status: 'outsideInstallation',
+            },
+            { repositoryId: 'repo-3', url: null, status: 'error' },
           ],
         })
       )
@@ -172,9 +187,9 @@ describe('Integração GitHub', () => {
     const [integrated, outside, failed] = within(results).getAllByRole('listitem')
     expect(integrated.textContent).toContain(pendingUrl)
     expect(integrated.textContent).toContain('Integrado')
-    expect(outside.textContent).toContain('repo-2')
+    expect(outside.textContent).toContain('https://github.com/acme/removed')
     expect(outside.textContent).toContain('Fora da instalação')
-    expect(failed.textContent).toContain('repo-3')
+    expect(failed.textContent).toContain('URL indisponível')
     expect(failed.textContent).toContain('Erro na sincronização')
     expect((await screen.findByText('4')).previousElementSibling?.textContent).toBe('Integrados')
     expect(screen.getByText('1').previousElementSibling?.textContent).toBe('Pendentes')

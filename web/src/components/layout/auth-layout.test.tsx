@@ -27,6 +27,7 @@ const student = {
   email: 'ana@example.com',
   role: 'student',
   githubConnected: false,
+  githubAppEnabled: true,
   githubName: 'ana-legacy',
 } as const
 
@@ -119,6 +120,7 @@ describe('AuthLayout', () => {
   })
 
   it.each([
+    { ...student, githubAppEnabled: false },
     { ...student, role: 'admin' },
     { ...student, role: 'teacher' },
     { ...student, role: 'mentor' },

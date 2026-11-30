@@ -48,7 +48,10 @@ export function MyProfilePage() {
     error,
     mutate: refreshProfile,
   } = useSWR<User>(loggedUser?.id ? { url: `/users/${loggedUser.id}` } : null, fetcher<User>)
-  const canManageGitHub = loggedUser?.role === 'student' && !isMockAPIEnabled
+  const canManageGitHub =
+    loggedUser?.role === 'student' &&
+    (loggedUser.githubAppEnabled || loggedUser.githubConnected) &&
+    !isMockAPIEnabled
 
   useEffect(() => {
     if (!canManageGitHub || handledCallback.current === searchParams) return

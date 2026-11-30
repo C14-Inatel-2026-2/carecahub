@@ -4,6 +4,7 @@ import { env } from '@/providers/config/env'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { GitHubIntegrationService } from './github-integration.service'
 
+const originalInstallationId = env.GITHUB_APP_INSTALLATION_ID
 const originalEnabled = env.GITHUB_APP_ENABLED
 let database: DrizzleService
 
@@ -13,11 +14,13 @@ function queryText(input: QueryConfig | string): string {
 
 beforeEach(() => {
   vi.stubEnv('DATABASE_URL', 'postgresql://localhost/test')
+  env.GITHUB_APP_INSTALLATION_ID = '42'
   database = new DrizzleService()
 })
 
 afterEach(async () => {
   await database.onModuleDestroy()
+  env.GITHUB_APP_INSTALLATION_ID = originalInstallationId
   env.GITHUB_APP_ENABLED = originalEnabled
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
@@ -30,6 +33,7 @@ describe('GitHubIntegrationService', () => {
     const pending = { id: 'pending-repo', url: 'https://github.com/acme/pending' }
     const query = vi.spyOn(Pool.prototype, 'query').mockImplementation(async (input) => {
       const sql = queryText(input)
+      if (sql.includes('installation_id')) return { rows: [] }
       if (sql.includes('count(*)') && sql.includes('"github_repository_id" is not null')) {
         return { rows: [[2]] }
       }
@@ -45,11 +49,36 @@ describe('GitHubIntegrationService', () => {
     expect(await service.getStatus()).toEqual({
       ok: true,
       installationConfigured: true,
+      installationState: 'unknown',
       lastWebhookAt: new Date(receivedAt),
       integratedCount: 2,
       pendingRepositories: [pending],
     })
-    expect(query).toHaveBeenCalledTimes(3)
+    expect(query).toHaveBeenCalledTimes(4)
+  })
+
+  it.each([
+    ['created', 'active'],
+    ['suspend', 'suspended'],
+    ['deleted', 'removed'],
+    ['unsuspend', 'restored'],
+  ])('shows %s from the latest scoped lifecycle delivery as %s', async (action, state) => {
+    env.GITHUB_APP_ENABLED = true
+    vi.spyOn(Pool.prototype, 'query').mockImplementation(async (input, params) => {
+      const sql = queryText(input)
+      if (!sql.includes('installation_id')) return { rows: [] }
+      expect(sql).toMatch(
+        /where .*installation_id.*event_name.*action.*order by .*received_at.*desc/,
+      )
+      expect(sql).toContain('installation_updated_at')
+      expect(sql).toContain("= 'deleted'")
+      expect(sql).toContain("= 'created'")
+      expect(params).toEqual([42n, 'installation', 'created', 'suspend', 'deleted', 'unsuspend', 1])
+      return { rows: [[action]] }
+    })
+    expect(await new GitHubIntegrationService(database, {} as never).getStatus()).toMatchObject({
+      installationState: state,
+    })
   })
 
   it('returns safe display URLs for pending repositories with legacy URL values', async () => {
@@ -79,7 +108,10 @@ describe('GitHubIntegrationService', () => {
   it('continues after a lookup failure, clears mappings outside the installation and can be repeated', async () => {
     const failing = { id: 'failing-repo', url: 'https://github.com/acme/failing' }
     const installed = { id: 'installed-repo', url: 'https://github.com/acme/installed' }
-    const outside = { id: 'outside-repo', url: 'https://github.com/other/outside' }
+    const outside = {
+      id: 'outside-repo',
+      url: 'https://user:credential@github.com/other/outside?secret=value#fragment',
+    }
     const query = vi.spyOn(Pool.prototype, 'query').mockImplementation(async (input, params) => {
       const sql = queryText(input)
       if (sql.startsWith('select')) {
@@ -103,9 +135,13 @@ describe('GitHubIntegrationService', () => {
       getInstalledRepositoryStrict,
     } as never)
     const expected = [
-      { repositoryId: failing.id, status: 'error' },
-      { repositoryId: installed.id, status: 'integrated' },
-      { repositoryId: outside.id, status: 'outsideInstallation' },
+      { repositoryId: failing.id, url: failing.url, status: 'error' },
+      { repositoryId: installed.id, url: installed.url, status: 'integrated' },
+      {
+        repositoryId: outside.id,
+        url: 'https://github.com/other/outside',
+        status: 'outsideInstallation',
+      },
     ]
 
     expect(await service.syncRepositories()).toEqual(expected)
@@ -158,10 +194,10 @@ describe('GitHubIntegrationService', () => {
 
     const olderSync = service.syncRepositories()
     await olderLookupStarted
-    expect(await service.syncRepositories()).toEqual([{ repositoryId, status: 'integrated' }])
+    expect(await service.syncRepositories()).toEqual([{ repositoryId, url, status: 'integrated' }])
     finishOlderLookup({ id: '111' })
 
-    expect(await olderSync).toEqual([{ repositoryId, status: 'error' }])
+    expect(await olderSync).toEqual([{ repositoryId, url, status: 'error' }])
     expect(githubRepositoryId).toBe(222n)
     const updates = query.mock.calls.filter(([input]) => queryText(input).startsWith('update'))
     expect(updates.map(([, params]) => params?.[4])).toEqual(['41', '41'])
@@ -179,7 +215,7 @@ describe('GitHubIntegrationService', () => {
     } as never)
 
     expect(await service.syncRepositories()).toEqual([
-      { repositoryId: 'racing-repo', status: 'error' },
+      { repositoryId: 'racing-repo', url: 'https://github.com/acme/racing', status: 'error' },
     ])
   })
 })

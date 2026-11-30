@@ -11,6 +11,8 @@ export const githubWebhookDeliveries = pgTable(
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
     processedAt: timestamp('processed_at', { withTimezone: true }),
     outcome: text('outcome'),
+    installationId: bigint('installation_id', { mode: 'bigint' }),
+    installationUpdatedAt: timestamp('installation_updated_at', { withTimezone: true }),
   },
   (table) => [uniqueIndex('GitHubWebhookDelivery_delivery_id_unique').on(table.deliveryId)],
 )

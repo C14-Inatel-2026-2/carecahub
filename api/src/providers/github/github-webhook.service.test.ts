@@ -26,12 +26,14 @@ function queryText(input: QueryConfig | string): string {
 }
 
 describe('GitHubWebhookService', () => {
+  const originalEnabled = env.GITHUB_APP_ENABLED
   const originalSecret = env.GITHUB_APP_WEBHOOK_SECRET
   const originalInstallationId = env.GITHUB_APP_INSTALLATION_ID
   let database: DrizzleService
   let service: GitHubWebhookService
 
   beforeEach(() => {
+    env.GITHUB_APP_ENABLED = true
     env.GITHUB_APP_WEBHOOK_SECRET = secret
     env.GITHUB_APP_INSTALLATION_ID = '42'
     vi.stubEnv('DATABASE_URL', 'postgresql://localhost/test')
@@ -43,6 +45,7 @@ describe('GitHubWebhookService', () => {
     vi.restoreAllMocks()
     await database.onModuleDestroy()
     vi.unstubAllEnvs()
+    env.GITHUB_APP_ENABLED = originalEnabled
     env.GITHUB_APP_WEBHOOK_SECRET = originalSecret
     env.GITHUB_APP_INSTALLATION_ID = originalInstallationId
   })
@@ -160,6 +163,34 @@ describe('GitHubWebhookService', () => {
     ).resolves.toEqual({ duplicate: false, outcome: 'ignored' })
   })
 
+  it('rejects all intake when disabled even if a secret remains configured', async () => {
+    env.GITHUB_APP_ENABLED = false
+    const query = vi.spyOn(Pool.prototype, 'query')
+    await expect(service.receive(signed())).rejects.toMatchObject({ status: 404 })
+    expect(query).not.toHaveBeenCalled()
+  })
+
+  it.each(['created', 'suspend', 'deleted', 'unsuspend'])(
+    'records the configured installation for %s once, without changing state on duplicate',
+    async (action) => {
+      const { rows } = trackDeliveries()
+      const input = signed(
+        Buffer.from(
+          JSON.stringify({ installation: { id: 42, updated_at: '2026-11-29T12:00:00Z' }, action }),
+        ),
+        'installation',
+      )
+      await expect(service.receive(input)).resolves.toEqual({
+        duplicate: false,
+        outcome: 'processed',
+      })
+      await expect(service.receive(input)).resolves.toMatchObject({ duplicate: true })
+      expect(rows.get(deliveryId)).toContain(42n)
+      expect(rows.get(deliveryId)).toContain('2026-11-29T12:00:00.000Z')
+      expect(rows.size).toBe(1)
+    },
+  )
+
   it('fails closed when the webhook secret is absent', async () => {
     env.GITHUB_APP_WEBHOOK_SECRET = undefined
     const query = vi.spyOn(Pool.prototype, 'query')
@@ -179,6 +210,7 @@ describe('GitHubWebhookService', () => {
   it.each([
     ['unknown event', 'issues', 42, 123, true, false],
     ['unexpected installation', 'push', 99, 123, true, false],
+    ['foreign lifecycle event', 'installation', 99, undefined, true, false],
     ['missing installation', 'push', undefined, 123, true, false],
     ['untracked repository', 'push', 42, 123, false, true],
     ['missing repository', 'push', 42, undefined, true, false],
@@ -233,12 +265,21 @@ describe('GitHubWebhookService', () => {
     async (event, payload, action, repositoryId) => {
       const { rows, diagnostics } = trackDeliveries()
 
+      const outcome = event === 'installation' ? 'processed' : 'ignored'
       await expect(service.receive(signed(Buffer.from(payload), event))).resolves.toEqual({
         duplicate: false,
-        outcome: 'ignored',
+        outcome,
       })
       expect([...rows.values()]).toEqual([
-        [deliveryId, event, action, repositoryId, expect.any(String), 'ignored'],
+        [
+          deliveryId,
+          event,
+          action,
+          repositoryId,
+          expect.any(String),
+          outcome,
+          ...(event === 'installation' ? [42n] : []),
+        ],
       ])
       expect(diagnostics()).toEqual([`Received GitHub ${event} webhook`])
     },

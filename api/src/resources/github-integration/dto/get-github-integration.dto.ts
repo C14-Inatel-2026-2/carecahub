@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger'
+import { installationStates } from '@/providers/github/github-app.types'
 
 export class PendingGitHubRepositoryDto {
   @ApiProperty()
@@ -21,9 +22,16 @@ export class PendingGitHubRepositoryDto {
   }
 }
 
+export type GitHubInstallationState =
+  | (typeof installationStates)[keyof typeof installationStates]
+  | 'unknown'
+
 export class GetGitHubIntegrationDto {
   @ApiProperty()
   installationConfigured: boolean
+
+  @ApiProperty({ enum: [...Object.values(installationStates), 'unknown'] })
+  installationState: GitHubInstallationState
 
   @ApiProperty({ type: Date, nullable: true })
   lastWebhookAt: Date | null

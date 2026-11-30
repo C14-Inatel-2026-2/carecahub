@@ -115,6 +115,7 @@ export function AuthLayout() {
         active &&
         !isMockAPIEnabled &&
         loadedUser?.role === "student" &&
+        loadedUser.githubAppEnabled &&
         loadedUser.githubConnected === false
       ) {
         setGithubPromptUserId(loadedUser.id);
@@ -178,6 +179,7 @@ export function AuthLayout() {
     <SidebarProvider style={{ "--sidebar-width": "19rem" } as CSSProperties}>
       {user.id === githubPromptUserId &&
         user.role === "student" &&
+        user.githubAppEnabled &&
         user.githubConnected === false &&
         pathname.replace(/\/+$/, "") !== appRoutes.profile && (
           <GitHubLinkDialog

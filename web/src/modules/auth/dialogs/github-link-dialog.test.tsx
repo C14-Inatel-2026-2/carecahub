@@ -10,11 +10,18 @@ describe('GitHubLinkDialog', () => {
     cleanup()
   })
 
-  it('explains the connection and opens the authorization URL returned by the API', async () => {
-    const authorizationUrl = 'https://github.com/login/oauth/authorize?client_id=carecahub'
-    const assign = vi.fn()
-    const browser = Object.create(window, { location: { value: { assign } } })
-    const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true, authorizationUrl }))
+  it('explains the connection and submits the one-use ticket as a top-level navigation to the API', async () => {
+    const ticket = 'test-ticket'
+    const bootstrapUrl = 'https://carecahub-api.onrender.com/auth/github/link/bootstrap'
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function (
+      this: HTMLFormElement
+    ) {
+      expect(this.action).toBe(bootstrapUrl)
+      expect(this.method).toBe('post')
+      expect(this.target).toBe('_top')
+      expect(new FormData(this).get('ticket')).toBe(ticket)
+    })
+    const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true, ticket, bootstrapUrl }))
     vi.stubGlobal('fetch', fetch)
 
     render(<GitHubLinkDialog open onOpenChange={vi.fn()} />)
@@ -24,7 +31,6 @@ describe('GitHubLinkDialog', () => {
     expect(screen.getByRole('button', { name: 'Agora não' })).toBeTruthy()
 
     await act(async () => {
-      vi.stubGlobal('window', browser)
       fireEvent.click(screen.getByRole('button', { name: 'Conectar GitHub' }))
     })
     vi.unstubAllGlobals()
@@ -33,6 +39,7 @@ describe('GitHubLinkDialog', () => {
       expect.stringMatching(/\/auth\/github\/link$/),
       expect.objectContaining({ method: 'POST', credentials: 'include' })
     )
-    expect(assign).toHaveBeenCalledExactlyOnceWith(authorizationUrl)
+    expect(submit).toHaveBeenCalledOnce()
+    submit.mockRestore()
   })
 })

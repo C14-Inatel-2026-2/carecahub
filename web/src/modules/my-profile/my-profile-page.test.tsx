@@ -30,6 +30,7 @@ const student = {
   email: profile.email,
   role: 'student',
   githubConnected: false,
+  githubAppEnabled: true,
   githubName: profile.githubName,
 } as const
 
@@ -37,9 +38,9 @@ function LocationIndicator() {
   return <output aria-label='Parâmetros da página'>{useLocation().search}</output>
 }
 
-function renderProfile({ connected = false, path = '/profile' } = {}) {
+function renderProfile({ connected = false, githubAppEnabled = true, path = '/profile' } = {}) {
   let githubConnected = connected
-  useUser.setState({ user: { ...student, githubConnected }, isLoading: false })
+  useUser.setState({ user: { ...student, githubConnected, githubAppEnabled }, isLoading: false })
   const fetch = vi.fn((url: string, options?: RequestInit) => {
     const { pathname } = new URL(url)
     if (pathname === '/auth/github/link' && options?.method === 'DELETE') {
@@ -47,7 +48,7 @@ function renderProfile({ connected = false, path = '/profile' } = {}) {
       return Promise.resolve(Response.json({ ok: true }))
     }
     if (pathname === '/auth/me') {
-      return Promise.resolve(Response.json({ ...student, githubConnected }))
+      return Promise.resolve(Response.json({ ...student, githubConnected, githubAppEnabled }))
     }
     if (pathname === '/users/student-1') {
       return Promise.resolve(Response.json(profile))
@@ -75,6 +76,18 @@ describe('MyProfilePage GitHub connection', () => {
   afterEach(() => {
     cleanup()
     vi.unstubAllGlobals()
+  })
+
+  it('hides GitHub linking when the API disables it', async () => {
+    renderProfile({ githubAppEnabled: false })
+    expect(await screen.findByText('@ana-legacy')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Conectar GitHub' })).toBeNull()
+  })
+
+  it('keeps unlink available for an already connected student when linking is disabled', async () => {
+    renderProfile({ githubAppEnabled: false, connected: true })
+    expect(await screen.findByRole('button', { name: 'Desconectar GitHub' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Conectar GitHub' })).toBeNull()
   })
 
   it('keeps the public login visible without treating it as verified', async () => {

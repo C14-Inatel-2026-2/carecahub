@@ -15,6 +15,7 @@ export type RepositoryFormValues = z.infer<typeof repositoryFormSchema>
 export type Repository = {
   id: string
   url: string
+  githubIntegrated: boolean
   commitCount: number
   branchCount: number
   ownerId?: string

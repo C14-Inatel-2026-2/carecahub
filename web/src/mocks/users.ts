@@ -11,6 +11,7 @@ export const mockAuthUsers = [
     role: 'admin',
     githubName: null,
     githubConnected: false,
+    githubAppEnabled: false,
   },
   {
     id: 'mock-teacher',
@@ -19,6 +20,7 @@ export const mockAuthUsers = [
     role: 'teacher',
     githubName: null,
     githubConnected: false,
+    githubAppEnabled: false,
   },
   {
     id: 'mock-mentor',
@@ -27,6 +29,7 @@ export const mockAuthUsers = [
     role: 'mentor',
     githubName: null,
     githubConnected: false,
+    githubAppEnabled: false,
   },
   {
     id: 'mock-student',
@@ -35,6 +38,7 @@ export const mockAuthUsers = [
     role: 'student',
     githubName: null,
     githubConnected: false,
+    githubAppEnabled: false,
   },
 ] as const satisfies readonly LoggedUser[]
 

@@ -4,7 +4,18 @@ import { writer } from '@/api/writer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import type { GitHubRepositorySyncResult } from '@/types/github-integration'
+import type {
+  GitHubIntegrationStatus,
+  GitHubRepositorySyncResult,
+} from '@/types/github-integration'
+
+const installationStateLabels = {
+  unknown: 'Aguardando confirmação',
+  active: 'Ativa',
+  suspended: 'Suspensa',
+  removed: 'Removida',
+  restored: 'Restabelecida',
+} satisfies Record<GitHubIntegrationStatus['installationState'], string>
 
 const syncStatusLabels = {
   integrated: 'Integrado',
@@ -16,13 +27,11 @@ export function GitHubIntegrationPage() {
   const { data: status, error, isLoading, mutate } = useGet('/github/integration')
   const [isSyncing, setIsSyncing] = useState(false)
   const [syncFailed, setSyncFailed] = useState(false)
-  const [syncResults, setSyncResults] =
-    useState<(GitHubRepositorySyncResult & { label: string })[]>()
+  const [syncResults, setSyncResults] = useState<GitHubRepositorySyncResult[]>()
 
   async function syncRepositories() {
     if (!status?.installationConfigured || isSyncing) return
 
-    const pendingUrls = new Map(status.pendingRepositories.map(({ id, url }) => [id, url]))
     setIsSyncing(true)
     setSyncFailed(false)
     setSyncResults(undefined)
@@ -34,12 +43,7 @@ export function GitHubIntegrationPage() {
         return
       }
 
-      setSyncResults(
-        result.data.data.map((repository) => ({
-          ...repository,
-          label: pendingUrls.get(repository.repositoryId) ?? repository.repositoryId,
-        }))
-      )
+      setSyncResults(result.data.data)
       await mutate()
     } finally {
       setIsSyncing(false)
@@ -72,7 +76,9 @@ export function GitHubIntegrationPage() {
                   <dt className='text-muted-foreground'>Instalação</dt>
                   <dd className='mt-1'>
                     <Badge variant={status.installationConfigured ? 'default' : 'secondary'}>
-                      {status.installationConfigured ? 'Configurada' : 'Não configurada'}
+                      {status.installationConfigured
+                        ? installationStateLabels[status.installationState]
+                        : 'Não configurada'}
                     </Badge>
                   </dd>
                 </div>
@@ -152,12 +158,12 @@ export function GitHubIntegrationPage() {
           <CardContent>
             {syncResults.length > 0 ? (
               <ul aria-labelledby='github-sync-results' className='divide-y divide-border'>
-                {syncResults.map(({ repositoryId, label, status }) => (
+                {syncResults.map(({ repositoryId, url, status }) => (
                   <li
                     key={repositoryId}
                     className='flex flex-wrap items-center justify-between gap-2 py-2'
                   >
-                    <span className='wrap-anywhere'>{label}</span>
+                    <span className='wrap-anywhere'>{url ?? 'URL indisponível'}</span>
                     <Badge variant={status === 'error' ? 'destructive' : 'secondary'}>
                       {syncStatusLabels[status]}
                     </Badge>

@@ -52,6 +52,18 @@ export class CacheService {
     return this.cache.delete(builtKey)
   }
 
+  async setGithubLinkTicket(digest: string, userId: string, ttl: number) {
+    const client = await this.getGithubLinkClient()
+    await client.set(this.getScopedKey(CacheKey.githubLink, `ticket:${digest}`), userId, {
+      PX: ttl,
+    })
+  }
+
+  async consumeGithubLinkTicket(digest: string) {
+    const client = await this.getGithubLinkClient()
+    return client.getDel(this.getScopedKey(CacheKey.githubLink, `ticket:${digest}`))
+  }
+
   async setGithubLink(scope: string, value: CachePayloads[CacheKey.githubLink], ttl: number) {
     const client = await this.getGithubLinkClient()
     const key = this.getScopedKey(CacheKey.githubLink, scope)

@@ -1,10 +1,17 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common'
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common'
 import { and, eq, isNull } from 'drizzle-orm'
 import { githubWebhookDeliveries, projects, repositories } from '@/drizzle/schema'
 import { env } from '@/providers/config/env'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { preserveGitHubId } from './github-app.service'
+import { installationStates } from './github-app.types'
 
 export interface GitHubWebhookInput {
   rawBody: Buffer | undefined
@@ -13,7 +20,19 @@ export interface GitHubWebhookInput {
   deliveryId: string | readonly string[] | undefined
 }
 
-export type GitHubWebhookOutcome = 'ignored'
+export type GitHubWebhookOutcome = 'ignored' | 'processed'
+
+function installationUpdateTime(installation: unknown): Date | undefined {
+  if (
+    !installation ||
+    typeof installation !== 'object' ||
+    !('updated_at' in installation) ||
+    typeof installation.updated_at !== 'string'
+  )
+    return undefined
+  const date = new Date(installation.updated_at)
+  return Number.isNaN(date.getTime()) ? undefined : date
+}
 
 function readGitHubId(value: unknown): bigint | null {
   if (!value || typeof value !== 'object' || !('id' in value)) return null
@@ -35,6 +54,7 @@ export class GitHubWebhookService {
     eventName,
     deliveryId,
   }: GitHubWebhookInput): Promise<{ duplicate: boolean; outcome: GitHubWebhookOutcome }> {
+    if (!env.GITHUB_APP_ENABLED) throw new NotFoundException()
     if (
       typeof eventName !== 'string' ||
       !/^[a-z][a-z0-9_]{0,63}$/.test(eventName) ||
@@ -59,7 +79,12 @@ export class GitHubWebhookService {
       installationId.toString() === env.GITHUB_APP_INSTALLATION_ID &&
       (await this.isTrackedEvent(eventName, githubRepositoryId))
 
-    const outcome = 'ignored'
+    const lifecycleEvent =
+      shouldDispatch &&
+      eventName === 'installation' &&
+      action !== null &&
+      Object.hasOwn(installationStates, action)
+    const outcome = lifecycleEvent ? 'processed' : 'ignored'
     const [delivery] = await this.database.db
       .insert(githubWebhookDeliveries)
       .values({
@@ -69,11 +94,15 @@ export class GitHubWebhookService {
         githubRepositoryId,
         processedAt: new Date(),
         outcome,
+        installationId: lifecycleEvent ? installationId : undefined,
+        installationUpdatedAt: lifecycleEvent
+          ? installationUpdateTime(payload.installation)
+          : undefined,
       })
       .onConflictDoNothing({ target: githubWebhookDeliveries.deliveryId })
       .returning({ deliveryId: githubWebhookDeliveries.deliveryId })
 
-    if (!delivery) return { duplicate: true, outcome }
+    if (!delivery) return { duplicate: true, outcome: 'ignored' }
     if (shouldDispatch) this.dispatch(eventName)
     return { duplicate: false, outcome }
   }

@@ -8,7 +8,7 @@ import {
   users,
 } from '@db'
 import { Injectable } from '@nestjs/common'
-import { and, asc, count, desc, eq, ilike, isNull, ne } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, isNull, ne, sql } from 'drizzle-orm'
 import { userPublicColumns } from '@/drizzle/schema/entities'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { GitHubService } from '@/providers/github/github.service'
@@ -425,6 +425,7 @@ export class ProjectService implements IProjectService {
         .select({
           id: repositories.id,
           url: repositories.url,
+          githubIntegrated: sql<boolean>`${repositories.githubRepositoryId} is not null`,
           ownerId: repositories.ownerId,
           projectId: repositories.projectId,
           createdAt: repositories.createdAt,

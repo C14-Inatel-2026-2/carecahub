@@ -1,6 +1,7 @@
 export type GitHubIntegrationStatus = {
   ok: true
   installationConfigured: boolean
+  installationState: 'unknown' | 'active' | 'suspended' | 'removed' | 'restored'
   lastWebhookAt: string | null
   integratedCount: number
   pendingRepositories: { id: string; url: string | null }[]
@@ -8,5 +9,6 @@ export type GitHubIntegrationStatus = {
 
 export type GitHubRepositorySyncResult = {
   repositoryId: string
+  url: string | null
   status: 'integrated' | 'outsideInstallation' | 'error'
 }

@@ -5,8 +5,9 @@ import { JwtService } from '@nestjs/jwt'
 import { DrizzleQueryError, SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { Response } from 'express'
-import { beforeEach, describe, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 import { CacheService } from '@/providers/cache/cache.service'
+import { env } from '@/providers/config/env'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { GitHubAppService } from '@/providers/github/github-app.service'
 import { LoggerFactory } from '@/providers/logger/logger-factory.service'
@@ -19,6 +20,11 @@ describe('AuthService', () => {
   let service: AuthService
   let sign: ReturnType<typeof vi.fn>
   let verifyAsync: ReturnType<typeof vi.fn>
+  const originalEnabled = env.GITHUB_APP_ENABLED
+  const tickets = new Map<string, string>()
+  afterEach(() => {
+    env.GITHUB_APP_ENABLED = originalEnabled
+  })
   let queryResults: unknown[]
   let cacheGet: ReturnType<typeof vi.fn>
   let cacheSet: ReturnType<typeof vi.fn>
@@ -77,6 +83,8 @@ describe('AuthService', () => {
   })
 
   beforeEach(() => {
+    env.GITHUB_APP_ENABLED = true
+    tickets.clear()
     queryResults = []
     const nextQuery = () => new QueryResult(queryResults.shift())
     let calls = 0
@@ -107,6 +115,15 @@ describe('AuthService', () => {
         get: cacheGet,
         set: cacheSet,
         delete: cacheDelete,
+        setGithubLinkTicket: async (scope: string, userId: string, ttl: number) => {
+          assert.equal(ttl, 60_000)
+          tickets.set(scope, userId)
+        },
+        consumeGithubLinkTicket: async (scope: string) => {
+          const userId = tickets.get(scope)
+          tickets.delete(scope)
+          return userId
+        },
         setGithubLink: cacheSetGithubLink,
         consumeGithubLink: cacheConsumeGithubLink,
       } as unknown as CacheService,
@@ -289,6 +306,7 @@ describe('AuthService', () => {
       twoFactor: false,
       githubName: githubIdentity.login,
       githubConnected: true,
+      githubAppEnabled: true,
       createdAt,
       updatedAt,
       deletedAt: undefined,
@@ -326,8 +344,14 @@ describe('AuthService', () => {
   it('starts a GitHub link with random state, a matching PKCE challenge and a ten-minute TTL', async () => {
     queryResults.push([{ id: 'user-1' }], [{ id: 'user-1' }])
 
-    const result = await service.startGithubLink(makePayload())
-    const subsequentResult = await service.startGithubLink(makePayload())
+    const first = await service.startGithubLink(makePayload())
+    const second = await service.startGithubLink(makePayload())
+    assert.ok(first.ok && second.ok)
+    assert.deepEqual(Object.keys(first).sort(), ['bootstrapUrl', 'ok', 'ticket'])
+    assert.equal(tickets.get(createHash('sha256').update(first.ticket).digest('hex')), 'user-1')
+    const result = await service.bootstrapGithubLink(first.ticket)
+    const subsequentResult = await service.bootstrapGithubLink(second.ticket)
+    assert.equal((await service.bootstrapGithubLink(first.ticket)).ok, false)
 
     assert.equal(result.ok, true)
     assert.equal(subsequentResult.ok, true)
@@ -361,6 +385,12 @@ describe('AuthService', () => {
     assert.equal(url.searchParams.has('code_verifier'), false)
   })
 
+  it('rejects new tickets when the GitHub App is disabled', async () => {
+    env.GITHUB_APP_ENABLED = false
+    assert.equal((await service.startGithubLink(makePayload())).ok, false)
+    assert.equal(tickets.size, 0)
+  })
+
   it('allows only students to start or unlink a GitHub connection', async () => {
     const teacher = makePayload({ role: 'teacher' })
 
@@ -386,8 +416,9 @@ describe('AuthService', () => {
   it('fails link start when the cache did not store the state', async () => {
     queryResults.push([{ id: 'user-1' }])
     cacheSetGithubLink.mockResolvedValue(false)
-
-    assert.deepEqual(await service.startGithubLink(makePayload()), {
+    const result = await service.startGithubLink(makePayload())
+    assert.ok(result.ok)
+    assert.deepEqual(await service.bootstrapGithubLink(result.ticket), {
       ok: false,
       errKey: ErrKeys.internalServerError,
     })

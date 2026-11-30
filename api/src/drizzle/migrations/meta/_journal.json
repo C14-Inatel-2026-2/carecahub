@@ -127,6 +127,13 @@
       "when": 1795735404813,
       "tag": "0017_release_inactive_github_repository_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796004367400,
+      "tag": "0018_github_installation_lifecycle",
+      "breakpoints": true
     }
   ]
 }

@@ -67,4 +67,5 @@ export type LoggedUser = {
   role: UserRole;
   githubName: string | null;
   githubConnected: boolean;
+  githubAppEnabled: boolean;
 };

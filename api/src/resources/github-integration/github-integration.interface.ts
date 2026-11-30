@@ -5,6 +5,7 @@ export type GitHubIntegrationOutput = ServiceOutput<GetGitHubIntegrationDto>
 
 export type GitHubRepositorySyncResult = {
   repositoryId: string
+  url: string | null
   status: 'integrated' | 'outsideInstallation' | 'error'
 }
 

@@ -167,19 +167,38 @@ export class AuthController {
   @Post('github/link')
   @ApiResponse({ type: GitHubLinkResponseDto })
   @Header('Cache-Control', 'no-store')
-  async startGithubLink(
-    @User() user: UserMetadata,
+  startGithubLink(@User() user: UserMetadata) {
+    return this.authService.startGithubLink(user)
+  }
+
+  @Post('github/link/bootstrap')
+  @Public()
+  @Redirect(undefined, 303)
+  @Header('Cache-Control', 'no-store')
+  @Header('Referrer-Policy', 'no-referrer')
+  async bootstrapGithubLink(
+    @Body('ticket') ticket: unknown,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.authService.startGithubLink(user)
-    if (!result.ok) return result
+    const failed = { url: `${env.WEB_URL.replace(/\/+$/, '')}/profile?github=failed` }
+    const { origin, 'sec-fetch-mode': mode, 'sec-fetch-dest': destination } = request.headers
+    if (
+      origin !== new URL(env.WEB_URL).origin ||
+      (mode && mode !== 'navigate') ||
+      (destination && destination !== 'document')
+    )
+      return failed
+
+    const result = await this.authService.bootstrapGithubLink(ticket)
+    if (!result.ok) return failed
 
     const { authorizationUrl, linkIntent, stateDigest } = result
     response.cookie(`${GITHUB_LINK_COOKIE_PREFIX}${stateDigest}`, linkIntent, {
       ...githubLinkCookieOptions,
       maxAge: GITHUB_LINK_TTL,
     })
-    return { ok: true, authorizationUrl }
+    return { url: authorizationUrl }
   }
 
   @Get('github/callback')

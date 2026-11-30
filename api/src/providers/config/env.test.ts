@@ -23,6 +23,7 @@ const { privateKey } = generateKeyPairSync('rsa', {
 const appEnv = {
   ENV_SCOPE: 'production',
   GITHUB_APP_ENABLED: 'true',
+  API_URL: 'https://api.example.com',
   GITHUB_APP_ID: '123',
   GITHUB_APP_CLIENT_ID: 'unused-test-value',
   GITHUB_APP_CLIENT_SECRET: 'unused-test-value',
@@ -41,6 +42,27 @@ describe('parseEnv GitHub App configuration', () => {
         GITHUB_APP_INSTALLATION_ID: '9007199254740999',
       },
     })
+  })
+
+  it('rejects a 1024-bit RSA key that Node crypto can sign with but JwtService rejects', () => {
+    const weakKey = generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey.export({
+      type: 'pkcs8',
+      format: 'pem',
+    })
+    expect(parseEnv({ ...baseEnv, ...appEnv, GITHUB_APP_PRIVATE_KEY: weakKey }).success).toBe(false)
+  })
+
+  it.each([
+    'http://api.example.com/auth/github/callback',
+    'https://web.example.com/auth/github/callback',
+    'https://api.example.com/other',
+    'https://api.example.com/auth/github/callback?next=example',
+    'https://api.example.com/auth/github/callback#fragment',
+    'https://user@api.example.com/auth/github/callback',
+  ])('rejects an unexpected production callback %s', (callback) => {
+    expect(parseEnv({ ...baseEnv, ...appEnv, GITHUB_APP_CALLBACK_URL: callback }).success).toBe(
+      false,
+    )
   })
 
   it('rejects explicitly disabled production configuration', () => {
@@ -71,7 +93,7 @@ describe('parseEnv GitHub App configuration', () => {
     })
 
     expect(result.success ? null : result.error.format().GITHUB_APP_PRIVATE_KEY?._errors).toEqual([
-      'Must be a valid RSA private key in PEM format',
+      'Must be a valid RSA private key in PEM format with at least 2048 bits',
     ])
   })
 
@@ -107,7 +129,7 @@ describe('parseEnv GitHub App configuration', () => {
     const result = parseEnv({ ...baseEnv, ...appEnv, GITHUB_APP_PRIVATE_KEY: undersizedKey })
 
     expect(result.success ? null : result.error.format().GITHUB_APP_PRIVATE_KEY?._errors).toEqual([
-      'Must be a valid RSA private key in PEM format',
+      'Must be a valid RSA private key in PEM format with at least 2048 bits',
     ])
   })
 

@@ -14,7 +14,6 @@ import { LoggingInterceptor } from '@/infra/logging.interceptor'
 import { env } from '@/providers/config/env'
 import { CorrelationIdService } from '@/providers/correlation-id'
 import { LoggerFactory } from '@/providers/logger/logger-factory.service'
-import { UserMetadata } from '@/types'
 import { AuthController } from './auth.controller'
 import { AuthService } from './auth.service'
 
@@ -37,18 +36,48 @@ describe('AuthController GitHub linking', () => {
     }
   })
 
-  it('sets a short-lived secure link-intent cookie while keeping the binding out of the JSON response', async () => {
+  it('sets the host-only intent during top-level bootstrap and redirects with GET to GitHub', async () => {
     const authorizationUrl = 'https://github.com/login/oauth/authorize'
-    const startGithubLink = vi
-      .fn()
-      .mockResolvedValue({ ok: true, authorizationUrl, linkIntent: 'binding', stateDigest })
-    const controller = new AuthController({ startGithubLink } as unknown as AuthService)
+    const bootstrapGithubLink = vi.fn().mockResolvedValue({
+      ok: true,
+      authorizationUrl,
+      linkIntent: 'binding',
+      stateDigest,
+    })
+    const controller = new AuthController({ bootstrapGithubLink } as unknown as AuthService)
     const cookie = vi.fn()
-    const user: UserMetadata = { userId: 'student-1', role: 'student', name: 'Student' }
-
-    const result = await controller.startGithubLink(user, { cookie } as unknown as Response)
-
-    assert.deepEqual(result, { ok: true, authorizationUrl })
+    const response = { cookie } as unknown as Response
+    const headers = {
+      origin: new URL(env.WEB_URL).origin,
+      'sec-fetch-mode': 'navigate',
+      'sec-fetch-dest': 'document',
+    }
+    const ticket = 't'.repeat(43)
+    for (const invalidHeaders of [
+      { ...headers, origin: 'https://other.onrender.com' },
+      { ...headers, 'sec-fetch-dest': 'iframe' },
+      { ...headers, 'sec-fetch-mode': 'cors' },
+      { ...headers, origin: undefined },
+    ]) {
+      const result = await controller.bootstrapGithubLink(
+        ticket,
+        { headers: invalidHeaders } as unknown as Request,
+        response,
+      )
+      assert.equal(new URL(result.url).searchParams.get('github'), 'failed')
+    }
+    assert.equal(bootstrapGithubLink.mock.calls.length, 0)
+    assert.equal(cookie.mock.calls.length, 0)
+    const result = await controller.bootstrapGithubLink(
+      ticket,
+      { headers } as unknown as Request,
+      response,
+    )
+    assert.deepEqual(
+      Reflect.getMetadata(REDIRECT_METADATA, controller.bootstrapGithubLink).statusCode,
+      303,
+    )
+    assert.deepEqual(result, { url: authorizationUrl })
     assert.deepEqual(cookie.mock.calls, [
       [
         cookieName,

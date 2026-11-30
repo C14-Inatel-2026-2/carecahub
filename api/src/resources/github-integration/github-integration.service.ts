@@ -1,10 +1,11 @@
 import { projects, repositories } from '@db'
 import { Injectable } from '@nestjs/common'
-import { and, count, desc, eq, exists, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, count, desc, eq, exists, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { githubWebhookDeliveries } from '@/drizzle/schema'
 import { env } from '@/providers/config/env'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { GitHubService } from '@/providers/github/github.service'
+import { installationStates } from '@/providers/github/github-app.types'
 import { PendingGitHubRepositoryDto } from './dto/get-github-integration.dto'
 import type {
   GitHubIntegrationOutput,
@@ -21,7 +22,8 @@ export class GitHubIntegrationService {
   async getStatus(): GitHubIntegrationOutput {
     const db = this.database.db
     const activeRepository = this.activeRepository()
-    const [[integrated], pendingRepositories, [lastWebhook]] = await Promise.all([
+    const installationId = env.GITHUB_APP_ENABLED && env.GITHUB_APP_INSTALLATION_ID
+    const [[integrated], pendingRepositories, [lastWebhook], [transition]] = await Promise.all([
       db
         .select({ count: count() })
         .from(repositories)
@@ -36,11 +38,36 @@ export class GitHubIntegrationService {
         .from(githubWebhookDeliveries)
         .orderBy(desc(githubWebhookDeliveries.receivedAt))
         .limit(1),
+      installationId
+        ? db
+            .select({ action: githubWebhookDeliveries.action })
+            .from(githubWebhookDeliveries)
+            .where(
+              and(
+                eq(githubWebhookDeliveries.installationId, BigInt(installationId)),
+                eq(githubWebhookDeliveries.eventName, 'installation'),
+                inArray(githubWebhookDeliveries.action, Object.keys(installationStates)),
+              ),
+            )
+            .orderBy(
+              // For one installation ID creation happens first and deletion is final.
+              desc(sql`${githubWebhookDeliveries.action} = 'deleted'`),
+              sql`${githubWebhookDeliveries.action} = 'created'`,
+              desc(
+                sql`coalesce(${githubWebhookDeliveries.installationUpdatedAt}, ${githubWebhookDeliveries.receivedAt})`,
+              ),
+              desc(githubWebhookDeliveries.receivedAt),
+              desc(githubWebhookDeliveries.id),
+            )
+            .limit(1)
+        : [],
     ])
 
     return {
       ok: true,
       installationConfigured: env.GITHUB_APP_ENABLED,
+      installationState:
+        installationStates[transition?.action as keyof typeof installationStates] ?? 'unknown',
       lastWebhookAt: lastWebhook?.receivedAt ?? null,
       integratedCount: integrated?.count ?? 0,
       pendingRepositories: pendingRepositories.map(PendingGitHubRepositoryDto.toDto),
@@ -60,6 +87,7 @@ export class GitHubIntegrationService {
     const results: GitHubRepositorySyncResult[] = []
 
     for (const { id: repositoryId, url, revision } of rows) {
+      const displayUrl = PendingGitHubRepositoryDto.toDto({ id: repositoryId, url }).url
       try {
         const installed = await this.gitHubService.getInstalledRepositoryStrict(url)
         const [updated] = await db
@@ -78,9 +106,9 @@ export class GitHubIntegrationService {
           )
           .returning({ id: repositories.id })
         const status = updated ? (installed ? 'integrated' : 'outsideInstallation') : 'error'
-        results.push({ repositoryId, status })
+        results.push({ repositoryId, url: displayUrl, status })
       } catch {
-        results.push({ repositoryId, status: 'error' })
+        results.push({ repositoryId, url: displayUrl, status: 'error' })
       }
     }
 

@@ -16,9 +16,12 @@ import {
 } from './dtos/register.dto'
 import { AuthTokens, RefreshTokenDto } from './dtos/tokens.dto'
 
-export type GitHubLinkStartOutput = ServiceOutput<
-  GitHubLinkResponseDto & { linkIntent: string; stateDigest: string }
->
+export type GitHubLinkStartOutput = ServiceOutput<GitHubLinkResponseDto>
+export type GitHubLinkBootstrapOutput = ServiceOutput<{
+  authorizationUrl: string
+  linkIntent: string
+  stateDigest: string
+}>
 
 export type GitHubLinkCallbackResult = { status: GitHubLinkResult; intentConsumed: boolean }
 
@@ -31,6 +34,7 @@ export abstract class IAuthService {
   ): ServiceOutput<RegistrationStartResponse>
   abstract me(userId: string): ServiceOutput<GetMeDto>
   abstract startGithubLink(user: UserMetadata): GitHubLinkStartOutput
+  abstract bootstrapGithubLink(ticket: unknown): GitHubLinkBootstrapOutput
   abstract completeGithubLink(
     input: GitHubCallbackQueryDto,
     linkIntent: unknown,

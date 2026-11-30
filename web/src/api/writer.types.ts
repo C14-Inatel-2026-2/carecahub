@@ -121,7 +121,7 @@ export type WriterMap = {
   };
   "POST /auth/github/link": {
     body: void;
-    response: { authorizationUrl: string };
+    response: { ticket: string; bootstrapUrl: string };
   };
   "DELETE /auth/github/link": {
     body: void;

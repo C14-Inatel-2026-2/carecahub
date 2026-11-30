@@ -19,6 +19,7 @@ const project: Project = {
     {
       id: 'repository-1',
       url: 'https://github.com/acme/carecahub',
+      githubIntegrated: true,
       ownerId: 'user-1',
       projectId: 'project-1',
       commitCount: 42,

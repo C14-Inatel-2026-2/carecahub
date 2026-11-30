@@ -24,7 +24,19 @@ export function GitHubLinkDialog({ open, onOpenChange }: GitHubLinkDialogProps) 
     const result = await writer('POST /auth/github/link')
 
     if (result.ok) {
-      window.location.assign(result.data.authorizationUrl)
+      // Establish the callback cookie during a top-level visit to the API.
+      const form = document.createElement('form')
+      form.method = 'post'
+      form.action = result.data.bootstrapUrl
+      form.target = '_top'
+      const ticket = document.createElement('input')
+      ticket.type = 'hidden'
+      ticket.name = 'ticket'
+      ticket.value = result.data.ticket
+      form.append(ticket)
+      document.body.append(form)
+      form.submit()
+      form.remove()
     } else {
       setIsConnecting(false)
     }
