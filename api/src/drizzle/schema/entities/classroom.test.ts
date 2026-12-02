@@ -1,6 +1,6 @@
+import { activityClassrooms, classrooms, groups, users } from '@db'
 import { getTableColumns } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { activityClassrooms, classrooms, groups, users } from '@db'
 
 describe('classroom schema', () => {
   it('links users, groups, and activity audiences to classrooms', () => {

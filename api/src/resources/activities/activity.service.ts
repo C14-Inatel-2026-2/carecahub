@@ -1,7 +1,7 @@
 import {
   activities,
-  activityClassrooms,
   activityAttachments,
+  activityClassrooms,
   activityEvaluations,
   activityGroups,
   activitySubmissionFiles,
@@ -9,11 +9,11 @@ import {
   activitySubmissions,
   activityViews,
   bucketFiles,
+  classrooms,
   groups,
   projects,
   repositories,
   users,
-  classrooms,
 } from '@db'
 import { Injectable } from '@nestjs/common'
 import { and, desc, eq, ilike, inArray, isNull } from 'drizzle-orm'
@@ -82,10 +82,19 @@ export class ActivityService implements IActivityService {
       const audience = await tx
         .select({ id: groups.id })
         .from(groups)
-        .where(and(isNull(groups.deletedAt), input.classroomIds.length ? inArray(groups.classroomId, input.classroomIds) : undefined))
+        .where(
+          and(
+            isNull(groups.deletedAt),
+            input.classroomIds.length ? inArray(groups.classroomId, input.classroomIds) : undefined,
+          ),
+        )
       if (input.classroomIds.length) {
-        const activeClassrooms = await tx.select({ id: classrooms.id }).from(classrooms).where(and(inArray(classrooms.id, input.classroomIds), isNull(classrooms.archivedAt)))
-        if (activeClassrooms.length !== new Set(input.classroomIds).size) return { ok: false as const, errKey: ErrKeys.invalidPayload }
+        const activeClassrooms = await tx
+          .select({ id: classrooms.id })
+          .from(classrooms)
+          .where(and(inArray(classrooms.id, input.classroomIds), isNull(classrooms.archivedAt)))
+        if (activeClassrooms.length !== new Set(input.classroomIds).size)
+          return { ok: false as const, errKey: ErrKeys.invalidPayload }
       }
       if (audience.length === 0 && input.classroomIds.length === 0)
         return { ok: false as const, errKey: ErrKeys.invalidPayload }
@@ -124,7 +133,11 @@ export class ActivityService implements IActivityService {
         })),
       )
       if (input.classroomIds.length)
-        await tx.insert(activityClassrooms).values(input.classroomIds.map((classroomId) => ({ activityId: activity.id, classroomId })))
+        await tx
+          .insert(activityClassrooms)
+          .values(
+            input.classroomIds.map((classroomId) => ({ activityId: activity.id, classroomId })),
+          )
       if (input.attachmentIds.length)
         await tx.insert(activityAttachments).values(
           input.attachmentIds.map((fileId) => ({
@@ -159,9 +172,11 @@ export class ActivityService implements IActivityService {
   }
 
   async findAll(query: ActivityQueryDto, requester: UserMetadata): Promise<ListActivityOutput> {
-    const student = requester.role === 'student' ? await this.findStudentContext(requester.userId) : undefined
+    const student =
+      requester.role === 'student' ? await this.findStudentContext(requester.userId) : undefined
     const groupId = student?.groupId
-    if (requester.role === 'student' && !student?.classroomId && !groupId) return { ok: true, totalCount: 0, data: [] }
+    if (requester.role === 'student' && !student?.classroomId && !groupId)
+      return { ok: true, totalCount: 0, data: [] }
     const where = and(
       isNull(activities.deletedAt),
       query.includeArchived && requester.role !== 'student'
@@ -176,8 +191,15 @@ export class ActivityService implements IActivityService {
       .orderBy(desc(activities.dueAt))
       .offset(query.skip)
       .limit(query.take)
-    const visible = student?.classroomId ? await this.filterClassroomAudience(rows, student.classroomId) : groupId ? await this.filterAudience(rows, groupId) : rows
-    const submissionsByActivity = new Map<string, { id: string; submittedAt: Date; isLate: boolean }>()
+    const visible = student?.classroomId
+      ? await this.filterClassroomAudience(rows, student.classroomId)
+      : groupId
+        ? await this.filterAudience(rows, groupId)
+        : rows
+    const submissionsByActivity = new Map<
+      string,
+      { id: string; submittedAt: Date; isLate: boolean }
+    >()
     if (groupId && visible.length) {
       const submissions = await this.database.db
         .select({
@@ -234,7 +256,11 @@ export class ActivityService implements IActivityService {
         )
       )
         return { ok: false, errKey: ErrKeys.forbidden }
-      if (student.groupId) await this.database.db.insert(activityViews).values({ activityId: id, groupId: student.groupId, userId: requester.userId }).onConflictDoNothing()
+      if (student.groupId)
+        await this.database.db
+          .insert(activityViews)
+          .values({ activityId: id, groupId: student.groupId, userId: requester.userId })
+          .onConflictDoNothing()
     }
     return { ok: true, ...(await this.toDetailDto(activity)) }
   }
@@ -549,7 +575,8 @@ export class ActivityService implements IActivityService {
         .set({ invalidatedAt, updatedAt: invalidatedAt })
         .where(eq(activitySubmissions.id, submission.id))
         .returning({ invalidatedAt: activitySubmissions.invalidatedAt })
-      if (!updated?.invalidatedAt) return { ok: false as const, errKey: ErrKeys.internalServerError }
+      if (!updated?.invalidatedAt)
+        return { ok: false as const, errKey: ErrKeys.internalServerError }
       return { ok: true as const, invalidatedAt: updated.invalidatedAt }
     })
   }
@@ -781,7 +808,7 @@ export class ActivityService implements IActivityService {
         and(
           eq(activitySubmissions.activityId, activityId),
           eq(activitySubmissions.groupId, submission.groupId),
-            isNull(activitySubmissions.invalidatedAt),
+          isNull(activitySubmissions.invalidatedAt),
         ),
       )
       .orderBy(desc(activitySubmissions.version))
@@ -833,7 +860,9 @@ export class ActivityService implements IActivityService {
         .innerJoin(groups, eq(activityClassrooms.classroomId, groups.classroomId))
         .where(and(eq(activityClassrooms.activityId, activityId), isNull(groups.deletedAt))),
     ])
-    const audience = [...new Set([...groupAudience, ...classroomAudience].map(({ groupId }) => groupId))]
+    const audience = [
+      ...new Set([...groupAudience, ...classroomAudience].map(({ groupId }) => groupId)),
+    ]
     const [groupResults, views, submissions] = await Promise.all([
       Promise.all(audience.map((groupId) => this.groupService.findOne(groupId))),
       this.database.db
@@ -852,7 +881,12 @@ export class ActivityService implements IActivityService {
         })
         .from(activitySubmissions)
         .innerJoin(users, eq(activitySubmissions.submittedById, users.id))
-        .where(and(eq(activitySubmissions.activityId, activityId), isNull(activitySubmissions.invalidatedAt))),
+        .where(
+          and(
+            eq(activitySubmissions.activityId, activityId),
+            isNull(activitySubmissions.invalidatedAt),
+          ),
+        ),
     ])
     const latest = new Map<
       string,
@@ -931,21 +965,24 @@ export class ActivityService implements IActivityService {
     }
   }
 
-  private async findRequesterGroupId(userId: string) {
+  private async findStudentContext(userId: string) {
     const [user] = await this.database.db
-      .select({ groupId: users.groupId })
+      .select({ groupId: users.groupId, classroomId: users.classroomId })
       .from(users)
       .where(and(eq(users.id, userId), eq(users.status, 'active'), isNull(users.deletedAt)))
-    return user?.groupId ?? undefined
-  }
-
-  private async findStudentContext(userId: string) {
-    const [user] = await this.database.db.select({ groupId: users.groupId, classroomId: users.classroomId }).from(users).where(and(eq(users.id, userId), eq(users.status, 'active'), isNull(users.deletedAt)))
     return user
   }
 
   private async isClassroomAudience(activityId: string, classroomId: string) {
-    const [row] = await this.database.db.select({ id: activityClassrooms.id }).from(activityClassrooms).where(and(eq(activityClassrooms.activityId, activityId), eq(activityClassrooms.classroomId, classroomId)))
+    const [row] = await this.database.db
+      .select({ id: activityClassrooms.id })
+      .from(activityClassrooms)
+      .where(
+        and(
+          eq(activityClassrooms.activityId, activityId),
+          eq(activityClassrooms.classroomId, classroomId),
+        ),
+      )
     return Boolean(row)
   }
 
@@ -959,11 +996,7 @@ export class ActivityService implements IActivityService {
     )
   }
 
-  private async isGroupAudience(
-    activityId: string,
-    groupId: string,
-    classroomId?: string | null,
-  ) {
+  private async isGroupAudience(activityId: string, groupId: string, classroomId?: string | null) {
     return Boolean(
       (await this.isAudienceMember(activityId, groupId)) ||
         (classroomId && (await this.isClassroomAudience(activityId, classroomId))),
@@ -972,7 +1005,18 @@ export class ActivityService implements IActivityService {
 
   private async filterClassroomAudience<T extends { id: string }>(rows: T[], classroomId: string) {
     if (!rows.length) return []
-    const audience = await this.database.db.select({ activityId: activityClassrooms.activityId }).from(activityClassrooms).where(and(eq(activityClassrooms.classroomId, classroomId), inArray(activityClassrooms.activityId, rows.map((activity) => activity.id))))
+    const audience = await this.database.db
+      .select({ activityId: activityClassrooms.activityId })
+      .from(activityClassrooms)
+      .where(
+        and(
+          eq(activityClassrooms.classroomId, classroomId),
+          inArray(
+            activityClassrooms.activityId,
+            rows.map((activity) => activity.id),
+          ),
+        ),
+      )
     const ids = new Set(audience.map((row) => row.activityId))
     return rows.filter((activity) => ids.has(activity.id))
   }
