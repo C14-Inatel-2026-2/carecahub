@@ -1,6 +1,7 @@
 export const appRoutes = {
   home: '/',
   login: '/login',
+  register: '/register',
   users: '/users',
   mentors: '/mentors',
   projects: '/projects',

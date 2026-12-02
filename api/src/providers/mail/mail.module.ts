@@ -18,7 +18,7 @@ import { MailService } from './mail.service'
         },
       },
       defaults: {
-        from: 'Admin <contato@example.com.br>',
+        from: env.MAIL_FROM,
       },
       template: {
         dir: join(__dirname, 'templates'),

@@ -9,7 +9,18 @@ export function GroupPipelineRow({ activityId, group }: { activityId: string; gr
   return (
     <Link
       className='block rounded border text-sm transition-colors hover:bg-muted/60'
-      style={project?.mainColor ? { borderColor: `${project.mainColor}66` } : undefined}
+      style={
+        project?.mainColor
+          ? {
+              borderColor: `${project.mainColor}66`,
+              backgroundImage: `radial-gradient(
+            circle at bottom right,
+            ${project.mainColor}40 0%,
+            transparent 70%
+          )`,
+            }
+          : undefined
+      }
       to={activityGroupDeliveryRoute(activityId, group.group.id)}
     >
       <article className='p-3'>

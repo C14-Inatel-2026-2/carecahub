@@ -136,7 +136,7 @@ export function ActivityRichTextEditor({ value, onChange }: ActivityRichTextEdit
       <ActivityRichTextToolbar editor={editor} />
       {(!editor || editor.isEmpty) && (
         <p
-          className='pointer-events-none absolute top-14 left-4 text-sm text-muted-foreground'
+          className='pointer-events-none font- absolute top-14 left-4 text-sm text-muted-foreground'
           aria-hidden
         >
           Escreva as instruções para os alunos
@@ -162,7 +162,7 @@ export function ActivityRichTextContent({
     editorProps: {
       attributes: {
         class: cn(
-          'tiptap text-sm [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mb-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:font-medium [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-6',
+          'tiptap text-sm font-light [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mb-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:font-medium [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-6',
           className
         ),
       },

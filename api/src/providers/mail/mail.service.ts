@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+import { systemParams } from '@db'
 import { Injectable } from '@nestjs/common'
 import { MailerService } from '@nestjs-modules/mailer'
 import { inArray } from 'drizzle-orm'
@@ -30,6 +32,10 @@ export class MailService {
   ) {
     this.logger = loggerFactory.create(MailService.name)
   }
+
+  private readonly LOGO_PATH = join(__dirname, 'templates', 'images', 'carecahub.png')
+
+  private readonly LOGO_CID = 'carecahub-logo'
 
   private async canSendEmail(email: string): Promise<boolean> {
     const mailbox = email.toLowerCase().trim()
@@ -71,10 +77,11 @@ export class MailService {
     const parameterMap = this.systemParameterCache
 
     if (!parameterMap) {
-      const systemParams = await this.database.systemParams
-        .select(this.database.systemParams.columns)
+      const systemParamRows = await this.database.db
+        .select({ key: systemParams.key, value: systemParams.value })
+        .from(systemParams)
         .where(
-          inArray(this.database.systemParams.table.key, [
+          inArray(systemParams.key, [
             SystemParams.PLATFORM_COLOR,
             SystemParams.PLATFORM_LOGO,
             SystemParams.PLATFORM_NAME,
@@ -84,11 +91,12 @@ export class MailService {
 
       this.systemParameterCache = {
         platformColor:
-          systemParams.find((p) => p.key === SystemParams.PLATFORM_COLOR)?.value ?? '#178D5D',
-        platformLogo: systemParams.find((p) => p.key === SystemParams.PLATFORM_LOGO)?.value ?? '',
+          systemParamRows.find((p) => p.key === SystemParams.PLATFORM_COLOR)?.value ?? '#21678e',
+        platformLogo:
+          systemParamRows.find((p) => p.key === SystemParams.PLATFORM_LOGO)?.value ?? '',
         platformName:
-          systemParams.find((p) => p.key === SystemParams.PLATFORM_NAME)?.value ?? 'CarecaHub',
-        platformUrl: systemParams.find((p) => p.key === SystemParams.PLATFORM_URL)?.value ?? '',
+          systemParamRows.find((p) => p.key === SystemParams.PLATFORM_NAME)?.value ?? 'CarecaHub',
+        platformUrl: systemParamRows.find((p) => p.key === SystemParams.PLATFORM_URL)?.value ?? '',
       }
     }
 
@@ -97,7 +105,7 @@ export class MailService {
       title: parameterMap?.platformName || 'CarecaHub',
       webUrl: parameterMap?.platformUrl,
       logo: parameterMap?.platformLogo,
-      color: parameterMap?.platformColor || '#178D5D',
+      color: parameterMap?.platformColor || '#21678e',
       ctaUrl: parameterMap?.platformUrl,
       CTA: 'Conferir',
     }
@@ -129,12 +137,36 @@ export class MailService {
         context: {
           ...defaultContext,
           ...context,
+          logo: `cid:${this.LOGO_CID}`,
         },
-        attachments,
+        attachments: [
+          ...(attachments ?? []),
+          {
+            filename: 'carecahub.png',
+            path: this.LOGO_PATH,
+            cid: this.LOGO_CID,
+            contentType: 'image/png',
+            contentDisposition: 'inline',
+          },
+        ],
       })
     } catch (error) {
+      const smtpError = error as {
+        message?: unknown
+        code?: unknown
+        response?: unknown
+        responseCode?: unknown
+      }
+      const details = [
+        smtpError.message && `message=${String(smtpError.message)}`,
+        smtpError.code && `code=${String(smtpError.code)}`,
+        smtpError.responseCode && `responseCode=${String(smtpError.responseCode)}`,
+        smtpError.response && `response=${String(smtpError.response)}`,
+      ]
+        .filter(Boolean)
+        .join(' ')
       this.logger.error(
-        `Error sending email to ${to} with subject ${subject} error: ${JSON.stringify(error)}`,
+        `Error sending email to ${to} with subject ${subject} ${details || 'without SMTP details'}`,
       )
     }
   }
@@ -162,6 +194,18 @@ export class MailService {
       context: {
         title: `Código de autenticação`,
         message: `Seu código de autenticação é: ${user.code}`,
+      },
+    })
+  }
+
+  async sendRegistrationVerificationCode(user: { email: string; username: string; code: string }) {
+    await this.sendMail({
+      to: user.email,
+      subject: `Confirme seu e-mail`,
+      template: 'registration-verification',
+      context: {
+        firstName: user.username.trim().split(/\s+/)[0],
+        code: user.code,
       },
     })
   }

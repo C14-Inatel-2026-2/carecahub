@@ -30,36 +30,40 @@ export function ProjectsPage() {
   const groupsWithProject = groups.filter(hasProject)
 
   return (
-    <section className='flex flex-1 flex-col w-full px-4 py-5 md:px-6 lg:px-8'>
-      <h1 className='text-lg font-medium'>Projetos</h1>
-      <p className='mt-0.5 text-xs text-muted-foreground'>Gerencie os projetos no CarecaHub.</p>
+    <section className='flex flex-1 flex-col w-full'>
+      <div className='sticky top-0 z-10 bg-card px-4 py-5 md:px-6 lg:px-8'>
+        <h1 className='text-lg font-medium'>Projetos</h1>
+        <p className='mt-0.5 text-xs text-muted-foreground'>Gerencie os projetos no CarecaHub.</p>
 
-      <label className='relative mt-6 block max-w-md'>
-        <span className='sr-only'>Buscar projetos, repositórios ou membros</span>
-        <Search className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-icon-muted' />
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className='pl-8'
-          placeholder='Buscar projetos, repositórios ou membros…'
-        />
-      </label>
+        <label className='relative mt-6 block max-w-md'>
+          <span className='sr-only'>Buscar projetos, repositórios ou membros</span>
+          <Search className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-icon-muted' />
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className='pl-8'
+            placeholder='Buscar projetos, repositórios ou membros…'
+          />
+        </label>
+      </div>
 
-      <div className='mt-4 flex flex-col gap-8'>
-        {groupsWithProject.length > 0 && (
-          <section>
-            <div className='grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 items-start'>
-              {groupsWithProject.map((group) => (
-                <ProjectCard key={group.id} group={group} project={group.project} />
-              ))}
-            </div>
-          </section>
-        )}
+      <div className='px-4 py-5 md:px-6 lg:px-8'>
+        <div className='flex flex-col gap-8'>
+          {groupsWithProject.length > 0 && (
+            <section>
+              <div className='grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 items-start'>
+                {groupsWithProject.map((group) => (
+                  <ProjectCard key={group.id} group={group} project={group.project} />
+                ))}
+              </div>
+            </section>
+          )}
 
-        {!isMockAPIEnabled && isLoading && <ProjectsSkeleton />}
-        {!isLoading && groups.length === 0 && (
-          <p className='text-sm text-muted-foreground'>Nenhum grupo encontrado.</p>
-        )}
+          {!isMockAPIEnabled && isLoading && <ProjectsSkeleton />}
+          {!isLoading && groups.length === 0 && (
+            <p className='text-sm text-muted-foreground'>Nenhum grupo encontrado.</p>
+          )}
+        </div>
       </div>
     </section>
   )

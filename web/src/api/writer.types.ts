@@ -6,7 +6,14 @@ import type {
   ActivityFormRequest,
   ActivitySubmissionRequest,
 } from '@/types/activity'
-import type { LoggedUser, LoginRequest, TwoFactorAuthRequest } from '@/types/auth'
+import type {
+  LoggedUser,
+  LoginRequest,
+  RegisterRequest,
+  RegistrationConfirmationRequest,
+  RegistrationVerificationResponse,
+  TwoFactorAuthRequest,
+} from '@/types/auth'
 import type { CreateGroupRequest, Group, PromoteLeaderRequest } from '@/types/group'
 import type {
   CreateGroupInviteRequest,
@@ -37,14 +44,27 @@ import type { CreateUserRequest, UpdateUserRequest, User } from '@/types/user'
 export type WriterMap = {
   'POST /files/private': {
     body: FormData
-    response: { id: string; filename: string; mimeType: string; size: number; isPublic: boolean }
+    response: {
+      id: string
+      filename: string
+      mimeType: string
+      size: number
+      isPublic: boolean
+    }
   }
   'POST /activities': { body: ActivityFormRequest; response: Activity }
-  'PATCH /activities/:id': { body: Partial<ActivityFormRequest>; response: Activity }
+  'PATCH /activities/:id': {
+    body: Partial<ActivityFormRequest>
+    response: Activity
+  }
   'PATCH /activities/:id/archive': { body: void; response: Activity }
   'POST /activities/:id/submissions': {
     body: ActivitySubmissionRequest
     response: { id: string; version: number; isLate: boolean }
+  }
+  'PATCH /activities/:id/submissions/:submissionId/invalidate': {
+    body: void
+    response: { invalidatedAt: string }
   }
   'PUT /activities/:id/submissions/:submissionId/evaluation': {
     body: ActivityEvaluationRequest
@@ -54,6 +74,18 @@ export type WriterMap = {
   'POST /auth/login': {
     body: LoginRequest
     response: { user: LoggedUser }
+  }
+  'POST /auth/register': {
+    body: RegisterRequest
+    response: RegistrationVerificationResponse
+  }
+  'POST /auth/register/confirm': {
+    body: RegistrationConfirmationRequest
+    response: { user: LoggedUser }
+  }
+  'POST /auth/register/resend': {
+    body: Pick<RegistrationConfirmationRequest, 'verificationId'>
+    response: RegistrationVerificationResponse
   }
   'POST /auth/logout': {
     body: void
