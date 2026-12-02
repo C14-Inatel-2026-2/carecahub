@@ -175,10 +175,7 @@ describe('ActivityService.findAll', () => {
     if (!result.ok) return
     assert.deepEqual(
       result.data.map((activity) => activity.submission),
-      [
-        { id: 'submission-id', submittedAt, isLate: false },
-        null,
-      ],
+      [{ id: 'submission-id', submittedAt, isLate: false }, null],
     )
   })
 
