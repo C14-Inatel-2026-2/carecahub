@@ -1,5 +1,5 @@
-import type { ReactElement } from 'react'
 import { KeyRound, LogOut, UserRound } from 'lucide-react'
+import type { ReactElement } from 'react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { writer } from '@/api/writer'
@@ -57,7 +57,9 @@ export function UserAccountMenu({
         >
           <DropdownMenuGroup className='mb-1 rounded-md bg-muted/50'>
             <DropdownMenuLabel className='px-2.5 py-3'>
-              <span className='block truncate text-sm font-semibold text-foreground'>{user.name}</span>
+              <span className='block truncate text-sm font-semibold text-foreground'>
+                {user.name}
+              </span>
               <span
                 className='mt-1 block truncate text-xs font-normal text-muted-foreground'
                 title={user.email}
