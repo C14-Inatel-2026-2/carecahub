@@ -1,83 +1,83 @@
-import { type CSSProperties, type PointerEvent, useRef } from 'react'
-import './holographic-card-styles.css'
+import { type CSSProperties, type PointerEvent, useRef } from "react";
+import "./holographic-card-styles.css";
 
 // Altere somente estas constantes para personalizar a paleta holográfica.
 // A ordem das cores influencia o efeito de difração.
 const HOLOGRAPHIC_COLORS = {
-  cyan: '#58e6eb',
-  blue: '#6689ff',
-  purple: '#a879ff',
-  pink: '#f487cf',
-  gold: '#f1d69a',
-  green: '#77c7ac',
-} as const
+  cyan: "#58e6eb",
+  blue: "#6689ff",
+  purple: "#a879ff",
+  pink: "#f487cf",
+  gold: "#f1d69a",
+  green: "#77c7ac",
+} as const;
 
-const MAX_TILT = 10 // graus
+const MAX_TILT = 10; // graus
 
 const palette = {
-  '--ch-cyan': HOLOGRAPHIC_COLORS.cyan,
-  '--ch-blue': HOLOGRAPHIC_COLORS.blue,
-  '--ch-purple': HOLOGRAPHIC_COLORS.purple,
-  '--ch-pink': HOLOGRAPHIC_COLORS.pink,
-  '--ch-gold': HOLOGRAPHIC_COLORS.gold,
-  '--ch-green': HOLOGRAPHIC_COLORS.green,
-} as CSSProperties
+  "--ch-cyan": HOLOGRAPHIC_COLORS.cyan,
+  "--ch-blue": HOLOGRAPHIC_COLORS.blue,
+  "--ch-purple": HOLOGRAPHIC_COLORS.purple,
+  "--ch-pink": HOLOGRAPHIC_COLORS.pink,
+  "--ch-gold": HOLOGRAPHIC_COLORS.gold,
+  "--ch-green": HOLOGRAPHIC_COLORS.green,
+} as CSSProperties;
 
 export interface HolographicCardProps {
-  title?: string
-  subtitle?: string
-  memberId?: string
-  edition?: string
-  className?: string
+  title?: string;
+  subtitle?: string;
+  memberId?: string;
+  edition?: string;
+  className?: string;
 }
 
 export function HolographicCard({
-  title = 'CarecaHub',
-  subtitle = 'Build together.',
-  memberId = '001',
-  edition = '2026',
-  className = '',
+  title = "CarecaHub",
+  subtitle = "Build together.",
+  edition = "2026",
+  className = "",
 }: HolographicCardProps) {
-  const rootRef = useRef<HTMLDivElement>(null)
-  const touchRevealed = useRef(false)
+  const rootRef = useRef<HTMLDivElement>(null);
+  const touchRevealed = useRef(false);
 
   function reset() {
-    const root = rootRef.current
-    if (!root) return
-    touchRevealed.current = false
-    root.dataset.active = 'false'
-    root.style.setProperty('--ch-x', '50%')
-    root.style.setProperty('--ch-y', '50%')
-    root.style.setProperty('--ch-rx', '0deg')
-    root.style.setProperty('--ch-ry', '0deg')
-    root.style.setProperty('--ch-angle', '135deg')
+    const root = rootRef.current;
+    if (!root) return;
+    touchRevealed.current = false;
+    root.dataset.active = "false";
+    root.style.setProperty("--ch-x", "50%");
+    root.style.setProperty("--ch-y", "50%");
+    root.style.setProperty("--ch-rx", "0deg");
+    root.style.setProperty("--ch-ry", "0deg");
+    root.style.setProperty("--ch-angle", "135deg");
   }
 
   function updatePointer(event: PointerEvent<HTMLDivElement>) {
-    const root = rootRef.current
-    if (!root || (event.pointerType === 'touch' && !touchRevealed.current)) return
+    const root = rootRef.current;
+    if (!root || (event.pointerType === "touch" && !touchRevealed.current))
+      return;
     // A área externa não sofre transformações, evitando oscilações nos limites.
-    const rect = root.getBoundingClientRect()
-    if (!rect.width || !rect.height) return
-    const clamp = (n: number) => Math.max(0, Math.min(1, n))
-    const x = clamp((event.clientX - rect.left) / rect.width)
-    const y = clamp((event.clientY - rect.top) / rect.height)
-    root.style.setProperty('--ch-x', `${x * 100}%`)
-    root.style.setProperty('--ch-y', `${y * 100}%`)
-    root.style.setProperty('--ch-rx', `${(0.5 - y) * MAX_TILT * 2}deg`)
-    root.style.setProperty('--ch-ry', `${(x - 0.5) * MAX_TILT * 2}deg`)
-    root.style.setProperty('--ch-angle', `${135 + (x - y) * 120}deg`)
-    root.dataset.active = 'true'
+    const rect = root.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const clamp = (n: number) => Math.max(0, Math.min(1, n));
+    const x = clamp((event.clientX - rect.left) / rect.width);
+    const y = clamp((event.clientY - rect.top) / rect.height);
+    root.style.setProperty("--ch-x", `${x * 100}%`);
+    root.style.setProperty("--ch-y", `${y * 100}%`);
+    root.style.setProperty("--ch-rx", `${(0.5 - y) * MAX_TILT * 2}deg`);
+    root.style.setProperty("--ch-ry", `${(x - 0.5) * MAX_TILT * 2}deg`);
+    root.style.setProperty("--ch-angle", `${135 + (x - y) * 120}deg`);
+    root.dataset.active = "true";
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== 'touch') return
+    if (event.pointerType !== "touch") return;
     if (touchRevealed.current) {
-      reset()
-      return
+      reset();
+      return;
     }
-    touchRevealed.current = true
-    updatePointer(event)
+    touchRevealed.current = true;
+    updatePointer(event);
   }
 
   return (
@@ -85,53 +85,53 @@ export function HolographicCard({
       className={`ch-holo ${className}`.trim()}
       ref={rootRef}
       style={palette}
-      data-active='false'
+      data-active="false"
       tabIndex={0}
-      role='group'
+      role="group"
       aria-label={`${title} — ${subtitle}`}
       onPointerEnter={updatePointer}
       onPointerMove={updatePointer}
       onPointerLeave={(event) => {
-        if (event.pointerType !== 'touch') reset()
+        if (event.pointerType !== "touch") reset();
       }}
       onPointerDown={handlePointerDown}
       onPointerCancel={reset}
       onBlur={reset}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          reset()
-          event.currentTarget.blur()
+        if (event.key === "Escape") {
+          reset();
+          event.currentTarget.blur();
         }
       }}
     >
-      <div className='ch-holo__card'>
-        <div className='ch-holo__foil' aria-hidden='true' />
-        <div className='ch-holo__sheen' aria-hidden='true' />
-        <div className='ch-holo__grain' aria-hidden='true' />
-        <div className='ch-holo__content'>
-          <header className='ch-holo__header'>
-            <span className='ch-holo__wordmark'>
+      <div className="ch-holo__card">
+        <div className="ch-holo__foil" aria-hidden="true" />
+        <div className="ch-holo__sheen" aria-hidden="true" />
+        <div className="ch-holo__grain" aria-hidden="true" />
+        <div className="ch-holo__content">
+          <header className="ch-holo__header">
+            <span className="ch-holo__wordmark">
               carecahub<span>.</span>
             </span>
-            <span className='ch-holo__cross' aria-hidden='true'>
+            <span className="ch-holo__cross" aria-hidden="true">
               +
             </span>
           </header>
-          <div className='ch-holo__emblem' aria-hidden='true'>
-            <div className='ch-holo__logo-fill' />
-            <div className='ch-holo__logo-lines' />
-            <div className='ch-holo__logo-outline' />
+          <div className="ch-holo__emblem" aria-hidden="true">
+            <div className="ch-holo__logo-fill" />
+            <div className="ch-holo__logo-lines" />
+            <div className="ch-holo__logo-outline" />
           </div>
-          <div className='ch-holo__copy'>
-            <span className='ch-holo__title'>{title}</span>
-            <span className='ch-holo__subtitle'>{subtitle}</span>
+          <div className="ch-holo__copy">
+            <span className="ch-holo__title">{title}</span>
+            <span className="ch-holo__subtitle">{subtitle}</span>
           </div>
-          <footer className='ch-holo__footer'>
+          <footer className="ch-holo__footer">
             <span>INATEL</span>
             <span>{edition}</span>
           </footer>
         </div>
       </div>
     </div>
-  )
+  );
 }
