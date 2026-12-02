@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { activitySubmissions, activityViews, users } from '@db'
-import { describe, it } from 'vitest'
+import { describe, it, vi } from 'vitest'
 import { ErrKeys, type UserMetadata } from '@/types'
 import { ActivityService } from './activity.service'
 
@@ -283,6 +283,9 @@ describe('ActivityService.findOne', () => {
 
 describe('ActivityService.getPipeline', () => {
   it('includes complete group and project details in each pipeline row', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-01T12:00:00.000-03:00'))
+
     const project = {
       id: 'project-id',
       groupId,
@@ -326,26 +329,30 @@ describe('ActivityService.getPipeline', () => {
       { findOne: async () => ({ ok: true, ...group }) },
     )
 
-    const result = await service.getPipeline(activityId, requester('teacher'))
+    try {
+      const result = await service.getPipeline(activityId, requester('teacher'))
 
-    assert.deepEqual(result, {
-      ok: true,
-      metrics: { viewed: 0, submitted: 0, notViewed: 100 },
-      columns: {
-        not_viewed: [
-          {
-            group,
-            project,
-            viewers: [],
-            submission: null,
-          },
-        ],
-        viewed: [],
-        not_submitted: [],
-        submitted: [],
-        evaluated: [],
-      },
-    })
+      assert.deepEqual(result, {
+        ok: true,
+        metrics: { viewed: 0, submitted: 0, notViewed: 100 },
+        columns: {
+          not_viewed: [
+            {
+              group,
+              project,
+              viewers: [],
+              submission: null,
+            },
+          ],
+          viewed: [],
+          not_submitted: [],
+          submitted: [],
+          evaluated: [],
+        },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
