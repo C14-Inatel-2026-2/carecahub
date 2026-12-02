@@ -2,6 +2,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useGet } from "@/api";
 import { writer } from "@/api/writer";
+import { GitHubIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { isMockAPIEnabled } from "@/mocks/config";
 import { mockStudents } from "@/mocks/users";
@@ -15,7 +16,6 @@ import { MyProjectSkeleton } from "./components/my-project-skeleton";
 import { UserCard } from "./components/user-card";
 import { InviteUserDialog } from "./dialogs/invite-user-dialog";
 import { RepositoryDialog } from "./dialogs/repository-dialog";
-import { GitHubIcon } from "@/components/icons";
 
 export function MyProjectPage() {
   const navigate = useNavigate();

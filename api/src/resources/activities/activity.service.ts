@@ -168,7 +168,10 @@ export class ActivityService implements IActivityService {
       .offset(query.skip)
       .limit(query.take)
     const visible = groupId ? await this.filterAudience(rows, groupId) : rows
-    const submissionsByActivity = new Map<string, { id: string; submittedAt: Date; isLate: boolean }>()
+    const submissionsByActivity = new Map<
+      string,
+      { id: string; submittedAt: Date; isLate: boolean }
+    >()
     if (groupId && visible.length) {
       const submissions = await this.database.db
         .select({

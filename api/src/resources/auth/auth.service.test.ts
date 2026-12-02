@@ -100,6 +100,7 @@ describe('AuthService', () => {
       name: 'Ana Silva',
       email: 'ana@example.com',
       registration: 12345,
+      classroom: 'A',
       password: 'SenhaSegura1',
     })
 
@@ -142,6 +143,7 @@ describe('AuthService', () => {
       name: 'Ana Silva',
       email: 'ana@example.com',
       registration: 12345,
+      classroom: 'A',
       password: 'SenhaSegura1',
     })
 

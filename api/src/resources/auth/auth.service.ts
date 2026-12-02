@@ -254,6 +254,7 @@ export class AuthService implements IAuthService {
         name: input.name,
         email: input.email,
         registration: input.registration,
+        classroom: input.classroom,
         passwordHash: await hashPassword(input.password),
         codeHash: this.hashVerificationCode(code),
         attempts: 0,
@@ -308,6 +309,7 @@ export class AuthService implements IAuthService {
         name: pendingRegistration.name,
         email: pendingRegistration.email,
         registration: pendingRegistration.registration,
+        classroom: pendingRegistration.classroom,
         password: pendingRegistration.passwordHash,
         role: 'student',
       })

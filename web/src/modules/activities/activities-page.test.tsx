@@ -46,7 +46,9 @@ function renderPage(user: LoggedUser, activities: Activity[]) {
     <SWRConfig
       value={{
         provider: () => new Map(),
-        fallback: { [key]: { totalCount: activities.length, data: activities } },
+        fallback: {
+          [key]: { totalCount: activities.length, data: activities },
+        },
         revalidateIfStale: false,
         revalidateOnFocus: false,
       }}
@@ -54,7 +56,7 @@ function renderPage(user: LoggedUser, activities: Activity[]) {
       <MemoryRouter>
         <ActivitiesPage />
       </MemoryRouter>
-    </SWRConfig>,
+    </SWRConfig>
   )
 }
 
@@ -76,10 +78,22 @@ describe('ActivitiesPage', () => {
         id: 'submitted',
         title: 'Relatório entregue',
         dueAt: '2026-11-20T12:00:00.000Z',
-        submission: { id: 'submission-1', submittedAt: '2026-11-21T12:00:00.000Z', isLate: true },
+        submission: {
+          id: 'submission-1',
+          submittedAt: '2026-11-21T12:00:00.000Z',
+          isLate: true,
+        },
       }),
-      activity({ id: 'overdue', title: 'Atividade atrasada', dueAt: '2026-11-21T12:00:00.000Z' }),
-      activity({ id: 'todo', title: 'Próxima atividade', dueAt: '2026-12-25T12:00:00.000Z' }),
+      activity({
+        id: 'overdue',
+        title: 'Atividade atrasada',
+        dueAt: '2026-11-21T12:00:00.000Z',
+      }),
+      activity({
+        id: 'todo',
+        title: 'Próxima atividade',
+        dueAt: '2026-12-25T12:00:00.000Z',
+      }),
     ])
 
     expect(screen.getByRole('tab', { name: 'A fazer' })).toBeTruthy()
@@ -90,15 +104,16 @@ describe('ActivitiesPage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Entregues' }))
 
-    expect(screen.getByRole('tab', { name: 'Entregues' }).getAttribute('data-active')).not.toBeNull()
+    expect(
+      screen.getByRole('tab', { name: 'Entregues' }).getAttribute('data-active')
+    ).not.toBeNull()
     expect(screen.getByText('Relatório entregue')).toBeTruthy()
   })
 
   it('groups staff activities by delivery date', () => {
-    renderPage(
-      { ...student, id: 'teacher-1', role: 'teacher' },
-      [activity({ title: 'Atividade da turma' })],
-    )
+    renderPage({ ...student, id: 'teacher-1', role: 'teacher' }, [
+      activity({ title: 'Atividade da turma' }),
+    ])
 
     expect(screen.getByText('Atividade da turma')).toBeTruthy()
     expect(screen.getByText('25 de novembro de 2026')).toBeTruthy()
