@@ -62,7 +62,7 @@ export function AppSidebar({ user, avatarUrl }: { user: LoggedUser; avatarUrl?: 
 
   useEffect(() => {
     if (isMobile) setOpenMobile(false)
-  }, [isMobile, location.pathname, setOpenMobile])
+  }, [isMobile, setOpenMobile])
 
   return (
     <Sidebar
