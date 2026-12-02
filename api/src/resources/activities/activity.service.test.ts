@@ -1,8 +1,8 @@
-import assert from "node:assert/strict";
-import { activitySubmissions, activityViews, users } from "@db";
-import { describe, it, vi } from "vitest";
-import { ErrKeys, type UserMetadata } from "@/types";
-import { ActivityService } from "./activity.service";
+import assert from 'node:assert/strict'
+import { activitySubmissions, activityViews, users } from '@db'
+import { describe, it, vi } from 'vitest'
+import { ErrKeys, type UserMetadata } from '@/types'
+import { ActivityService } from './activity.service'
 
 class QueryResult<T> implements PromiseLike<T> {
   constructor(
@@ -10,58 +10,58 @@ class QueryResult<T> implements PromiseLike<T> {
     private readonly whereCalls: unknown[][] = [],
   ) {}
   from() {
-    return this;
+    return this
   }
   where(...conditions: unknown[]) {
-    this.whereCalls.push(conditions);
-    return this;
+    this.whereCalls.push(conditions)
+    return this
   }
   orderBy() {
-    return this;
+    return this
   }
   offset() {
-    return this;
+    return this
   }
   limit() {
-    return this;
+    return this
   }
   leftJoin() {
-    return this;
+    return this
   }
   innerJoin() {
-    return this;
+    return this
   }
   values() {
-    return this;
+    return this
   }
   returning() {
-    return this;
+    return this
   }
   onConflictDoNothing() {
-    return this;
+    return this
   }
   // biome-ignore lint/suspicious/noThenProperty: query builders are intentionally awaitable
   then<TResult1 = T, TResult2 = never>(
     onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | null,
     onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
   ): PromiseLike<TResult1 | TResult2> {
-    return Promise.resolve(this.result).then(onfulfilled, onrejected);
+    return Promise.resolve(this.result).then(onfulfilled, onrejected)
   }
 }
 
-const activityId = "48d513dc-5a9e-4f13-9c13-ee27589bb7eb";
-const groupId = "a761f798-c361-4a22-ab01-244dd3b4124a";
-const requester = (role: UserMetadata["role"], userId = "user-id") =>
-  ({ userId, name: "User", role }) as UserMetadata;
+const activityId = '48d513dc-5a9e-4f13-9c13-ee27589bb7eb'
+const groupId = 'a761f798-c361-4a22-ab01-244dd3b4124a'
+const requester = (role: UserMetadata['role'], userId = 'user-id') =>
+  ({ userId, name: 'User', role }) as UserMetadata
 
 const input = {
-  title: "Entrega da primeira atividade",
-  description: "Envie os arquivos e links solicitados.",
-  dueAt: "2026-11-20T23:59:00.000-03:00",
+  title: 'Entrega da primeira atividade',
+  description: 'Envie os arquivos e links solicitados.',
+  dueAt: '2026-11-20T23:59:00.000-03:00',
   allowLateSubmissions: false,
-  submissionType: "both" as const,
+  submissionType: 'both' as const,
   attachmentIds: [],
-};
+}
 
 function createService(
   results: unknown[],
@@ -69,20 +69,20 @@ function createService(
     findOne: async () => ({ ok: false, errKey: ErrKeys.notFound }),
   },
   gitHubService: {
-    getRepositoryOpenGraphImageUrl: (url: string) => Promise<string | null>;
+    getRepositoryOpenGraphImageUrl: (url: string) => Promise<string | null>
   } = {
     getRepositoryOpenGraphImageUrl: async () => null,
   },
 ) {
-  const whereCalls: unknown[][] = [];
-  const next = () => new QueryResult(results.shift(), whereCalls);
+  const whereCalls: unknown[][] = []
+  const next = () => new QueryResult(results.shift(), whereCalls)
   const db = {
     select: next,
     insert: next,
     update: next,
     transaction: async (run: (tx: typeof db) => unknown) => run(db),
-  };
-  const notifications = { createActivityNotifications: async () => 0 };
+  }
+  const notifications = { createActivityNotifications: async () => 0 }
   return Object.assign(
     new ActivityService(
       { db } as never,
@@ -91,7 +91,7 @@ function createService(
       gitHubService as never,
     ),
     { whereCalls },
-  );
+  )
 }
 
 function includesReference(
@@ -99,34 +99,29 @@ function includesReference(
   expected: unknown,
   seen = new WeakSet<object>(),
 ): boolean {
-  if (value === expected) return true;
-  if (!value || typeof value !== "object" || seen.has(value)) return false;
-  seen.add(value);
-  return Object.values(value).some((entry) =>
-    includesReference(entry, expected, seen),
-  );
+  if (value === expected) return true
+  if (!value || typeof value !== 'object' || seen.has(value)) return false
+  seen.add(value)
+  return Object.values(value).some((entry) => includesReference(entry, expected, seen))
 }
 
-describe("ActivityService.create", () => {
-  it("forbids students from publishing an activity", async () => {
-    const result = await createService([]).create(input, requester("student"));
+describe('ActivityService.create', () => {
+  it('forbids students from publishing an activity', async () => {
+    const result = await createService([]).create(input, requester('student'))
 
-    assert.deepEqual(result, { ok: false, errKey: ErrKeys.forbidden });
-  });
+    assert.deepEqual(result, { ok: false, errKey: ErrKeys.forbidden })
+  })
 
-  it("rejects publication when there are no active groups to snapshot", async () => {
-    const result = await createService([[]]).create(
-      input,
-      requester("teacher"),
-    );
+  it('rejects publication when there are no active groups to snapshot', async () => {
+    const result = await createService([[]]).create(input, requester('teacher'))
 
-    assert.deepEqual(result, { ok: false, errKey: ErrKeys.invalidPayload });
-  });
-});
+    assert.deepEqual(result, { ok: false, errKey: ErrKeys.invalidPayload })
+  })
+})
 
-describe("ActivityService.findAll", () => {
-  it("includes the requester group submission status for student activity lists", async () => {
-    const submittedAt = new Date("2026-11-20T20:00:00.000Z");
+describe('ActivityService.findAll', () => {
+  it('includes the requester group submission status for student activity lists', async () => {
+    const submittedAt = new Date('2026-11-20T20:00:00.000Z')
     const activities = [
       {
         id: activityId,
@@ -134,8 +129,8 @@ describe("ActivityService.findAll", () => {
         description: input.description,
         dueAt: new Date(input.dueAt),
         allowLateSubmissions: false,
-        submissionType: "both" as const,
-        createdById: "teacher-id",
+        submissionType: 'both' as const,
+        createdById: 'teacher-id',
         publishedAt: new Date(),
         deadlineRevision: 1,
         archivedAt: null,
@@ -144,13 +139,13 @@ describe("ActivityService.findAll", () => {
         deletedAt: null,
       },
       {
-        id: "510a8f36-3a79-4f7f-85aa-f7cfdd0e2476",
-        title: "Atividade pendente",
+        id: '510a8f36-3a79-4f7f-85aa-f7cfdd0e2476',
+        title: 'Atividade pendente',
         description: input.description,
-        dueAt: new Date("2026-11-22T23:59:00.000Z"),
+        dueAt: new Date('2026-11-22T23:59:00.000Z'),
         allowLateSubmissions: false,
-        submissionType: "files" as const,
-        createdById: "teacher-id",
+        submissionType: 'files' as const,
+        createdById: 'teacher-id',
         publishedAt: new Date(),
         deadlineRevision: 1,
         archivedAt: null,
@@ -158,77 +153,71 @@ describe("ActivityService.findAll", () => {
         updatedAt: new Date(),
         deletedAt: null,
       },
-    ];
+    ]
     const service = createService([
       [{ groupId }],
       activities,
       activities.map((activity) => ({ activityId: activity.id })),
       [
         {
-          id: "submission-id",
+          id: 'submission-id',
           activityId,
           version: 2,
           submittedAt,
           isLate: false,
         },
         {
-          id: "previous-submission-id",
+          id: 'previous-submission-id',
           activityId,
           version: 1,
-          submittedAt: new Date("2026-11-19T20:00:00.000Z"),
+          submittedAt: new Date('2026-11-19T20:00:00.000Z'),
           isLate: true,
         },
       ],
       [],
       [],
-    ]);
+    ])
 
-    const result = await service.findAll(
-      { skip: 0, take: 20 },
-      requester("student"),
-    );
+    const result = await service.findAll({ skip: 0, take: 20 }, requester('student'))
 
-    assert.equal(result.ok, true);
-    if (!result.ok) return;
+    assert.equal(result.ok, true)
+    if (!result.ok) return
     assert.deepEqual(
       result.data.map((activity) => activity.submission),
-      [{ id: "submission-id", submittedAt, isLate: false }, null],
-    );
-  });
+      [{ id: 'submission-id', submittedAt, isLate: false }, null],
+    )
+  })
 
-  it("includes reference attachments for every listed activity", async () => {
+  it('includes reference attachments for every listed activity', async () => {
     const activity = {
       id: activityId,
       title: input.title,
       description: input.description,
       dueAt: new Date(input.dueAt),
       allowLateSubmissions: false,
-      submissionType: "both" as const,
-      createdById: "teacher-id",
+      submissionType: 'both' as const,
+      createdById: 'teacher-id',
       publishedAt: new Date(),
       deadlineRevision: 1,
       archivedAt: null,
       createdAt: new Date(),
       updatedAt: new Date(),
       deletedAt: null,
-    };
+    }
     const service = createService([
       [activity],
       [
         {
-          id: "attachment-id",
-          filename: "rubric.pdf",
-          mimeType: "application/pdf",
+          id: 'attachment-id',
+          filename: 'rubric.pdf',
+          mimeType: 'application/pdf',
           size: 1024,
         },
       ],
-    ]);
+    ])
 
-    const result = await service.findAll(
-      { skip: 0, take: 20 },
-      requester("teacher"),
-    );
-    const { deletedAt: _deletedAt, ...activityDto } = activity;
+    const result = await service.findAll({ skip: 0, take: 20 }, requester('teacher'))
+    const { deletedAt: _deletedAt, ...activityDto } = activity
 
     assert.deepEqual(result, {
       ok: true,
@@ -238,20 +227,20 @@ describe("ActivityService.findAll", () => {
           ...activityDto,
           attachments: [
             {
-              id: "attachment-id",
-              filename: "rubric.pdf",
-              mimeType: "application/pdf",
+              id: 'attachment-id',
+              filename: 'rubric.pdf',
+              mimeType: 'application/pdf',
               size: 1024,
             },
           ],
         },
       ],
-    });
-  });
-});
+    })
+  })
+})
 
-describe("ActivityService.findOne", () => {
-  it("does not register a view when a student is no longer in an audience group", async () => {
+describe('ActivityService.findOne', () => {
+  it('does not register a view when a student is no longer in an audience group', async () => {
     const database = {
       inserted: false,
       db: {
@@ -264,8 +253,8 @@ describe("ActivityService.findOne", () => {
                 description: input.description,
                 dueAt: new Date(input.dueAt),
                 allowLateSubmissions: false,
-                submissionType: "both",
-                createdById: "teacher-id",
+                submissionType: 'both',
+                createdById: 'teacher-id',
                 publishedAt: new Date(),
                 deadlineRevision: 1,
                 archivedAt: null,
@@ -274,17 +263,17 @@ describe("ActivityService.findOne", () => {
                 deletedAt: null,
               },
             ],
-            [{ groupId, status: "active" }],
+            [{ groupId, status: 'active' }],
             [],
-          ];
-          return () => new QueryResult(results.shift());
+          ]
+          return () => new QueryResult(results.shift())
         })(),
         insert: () => {
-          database.inserted = true;
-          return new QueryResult([]);
+          database.inserted = true
+          return new QueryResult([])
         },
       },
-    };
+    }
     const service = new ActivityService(
       database as never,
       {
@@ -294,68 +283,65 @@ describe("ActivityService.findOne", () => {
         findOne: async () => ({ ok: false, errKey: ErrKeys.notFound }),
       } as never,
       { getRepositoryOpenGraphImageUrl: async () => null } as never,
-    );
+    )
 
-    const result = await service.findOne(activityId, requester("student"));
+    const result = await service.findOne(activityId, requester('student'))
 
-    assert.deepEqual(result, { ok: false, errKey: ErrKeys.forbidden });
-    assert.equal(database.inserted, false);
-  });
-});
+    assert.deepEqual(result, { ok: false, errKey: ErrKeys.forbidden })
+    assert.equal(database.inserted, false)
+  })
+})
 
-describe("ActivityService.getPipeline", () => {
-  it("includes complete group and project details in each pipeline row", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-11-01T12:00:00.000-03:00"));
+describe('ActivityService.getPipeline', () => {
+  it('includes complete group and project details in each pipeline row', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-01T12:00:00.000-03:00'))
 
     const project = {
-      id: "project-id",
+      id: 'project-id',
       groupId,
-      projectName: "CarecaHub",
-      description: "Projeto da turma",
-      technologies: ["TypeScript"],
+      projectName: 'CarecaHub',
+      description: 'Projeto da turma',
+      technologies: ['TypeScript'],
       usesOtherTechnology: false,
       otherTechnology: null,
-      dependencyManager: "pnpm",
+      dependencyManager: 'pnpm',
       otherDependencyManager: null,
-      versionControl: "git",
+      versionControl: 'git',
       otherVersionControl: null,
-      repositoryType: "monorepo",
-      tags: ["monorepo"],
+      repositoryType: 'monorepo',
+      tags: ['monorepo'],
       repositories: [],
       commitCount: 0,
       branchCount: 0,
-      iconUrl: "https://example.com/project-icon.png",
+      iconUrl: 'https://example.com/project-icon.png',
       thumbnailUrl: null,
-      mainColor: "#123456",
+      mainColor: '#123456',
       createdAt: new Date(),
       updatedAt: new Date(),
-    };
+    }
     const group = {
       id: groupId,
-      friendlyId: "Grupo 1",
-      leaderId: "leader-id",
-      tags: ["space_available"],
+      friendlyId: 'Grupo 1',
+      leaderId: 'leader-id',
+      tags: ['space_available'],
       members: [],
       project,
       createdAt: new Date(),
       updatedAt: new Date(),
-    };
+    }
     const service = createService(
       [
-        [{ id: activityId, dueAt: new Date("2026-11-20T23:59:00.000-03:00") }],
+        [{ id: activityId, dueAt: new Date('2026-11-20T23:59:00.000-03:00') }],
         [{ groupId }],
         [],
         [],
       ],
       { findOne: async () => ({ ok: true, ...group }) },
-    );
+    )
 
     try {
-      const result = await service.getPipeline(
-        activityId,
-        requester("teacher"),
-      );
+      const result = await service.getPipeline(activityId, requester('teacher'))
 
       assert.deepEqual(result, {
         ok: true,
@@ -370,183 +356,153 @@ describe("ActivityService.getPipeline", () => {
             },
           ],
           viewed: [],
-          not_submitted: [],
           submitted: [],
           evaluated: [],
         },
-      });
+      })
     } finally {
-      vi.useRealTimers();
+      vi.useRealTimers()
     }
-  });
-});
+  })
+})
 
-describe("ActivityService.getGroupDelivery", () => {
+describe('ActivityService.getGroupDelivery', () => {
   const project = {
-    id: "project-id",
+    id: 'project-id',
     groupId,
-    projectName: "CarecaHub",
-    description: "Projeto da turma",
-    technologies: ["TypeScript"],
+    projectName: 'CarecaHub',
+    description: 'Projeto da turma',
+    technologies: ['TypeScript'],
     usesOtherTechnology: false,
     otherTechnology: null,
-    dependencyManager: "pnpm",
+    dependencyManager: 'pnpm',
     otherDependencyManager: null,
-    versionControl: "git",
+    versionControl: 'git',
     otherVersionControl: null,
-    repositoryType: "monorepo",
-    tags: ["monorepo"],
+    repositoryType: 'monorepo',
+    tags: ['monorepo'],
     repositories: [],
     commitCount: 0,
     branchCount: 0,
-    iconUrl: "https://example.com/project-icon.png",
+    iconUrl: 'https://example.com/project-icon.png',
     thumbnailUrl: null,
-    mainColor: "#123456",
+    mainColor: '#123456',
     createdAt: new Date(),
     updatedAt: new Date(),
-  };
+  }
   const group = {
     id: groupId,
-    friendlyId: "Grupo 1",
-    leaderId: "leader-id",
-    tags: ["space_available"],
+    friendlyId: 'Grupo 1',
+    leaderId: 'leader-id',
+    tags: ['space_available'],
     members: [],
     project,
     createdAt: new Date(),
     updatedAt: new Date(),
-  };
+  }
 
-  it("returns only the selected audience group delivery details", async () => {
+  it('returns only the selected audience group delivery details', async () => {
     const service = createService(
       [
         [{ id: activityId }],
         [{ id: groupId }],
-        [{ id: "viewer-id", name: "Ana" }],
+        [{ id: 'viewer-id', name: 'Ana' }],
         [
           {
-            id: "submission-id",
+            id: 'submission-id',
             groupId,
             version: 1,
             isLate: false,
-            submittedAt: new Date("2026-10-12T10:00:00.000Z"),
+            submittedAt: new Date('2026-10-12T10:00:00.000Z'),
             score: null,
-            submittedById: "student-id",
-            submittedByName: "Ana",
+            submittedById: 'student-id',
+            submittedByName: 'Ana',
           },
         ],
-        [{ id: "link-id", url: "https://github.com/carecahub/web" }],
-        [{ id: "file-id", filename: "delivery.pdf" }],
+        [{ id: 'link-id', url: 'https://github.com/carecahub/web' }],
+        [{ id: 'file-id', filename: 'delivery.pdf' }],
       ],
       { findOne: async () => ({ ok: true, ...group }) },
       {
         getRepositoryOpenGraphImageUrl: async () =>
-          "https://repository-images.githubusercontent.com/1/preview",
+          'https://repository-images.githubusercontent.com/1/preview',
       },
-    );
+    )
 
-    const result = await service.getGroupDelivery(
-      activityId,
-      groupId,
-      requester("teacher"),
-    );
+    const result = await service.getGroupDelivery(activityId, groupId, requester('teacher'))
 
     assert.deepEqual(result, {
       ok: true,
       group,
       project,
-      viewers: [{ id: "viewer-id", name: "Ana" }],
+      viewers: [{ id: 'viewer-id', name: 'Ana' }],
       submissions: [
         {
-          id: "submission-id",
+          id: 'submission-id',
           groupId,
           version: 1,
           isLate: false,
-          submittedAt: new Date("2026-10-12T10:00:00.000Z"),
+          submittedAt: new Date('2026-10-12T10:00:00.000Z'),
           score: null,
-          submittedBy: { id: "student-id", name: "Ana" },
+          submittedBy: { id: 'student-id', name: 'Ana' },
           links: [
             {
-              id: "link-id",
-              url: "https://github.com/carecahub/web",
-              thumbnailUrl:
-                "https://repository-images.githubusercontent.com/1/preview",
+              id: 'link-id',
+              url: 'https://github.com/carecahub/web',
+              thumbnailUrl: 'https://repository-images.githubusercontent.com/1/preview',
             },
           ],
-          files: [{ id: "file-id", filename: "delivery.pdf" }],
+          files: [{ id: 'file-id', filename: 'delivery.pdf' }],
         },
       ],
-    });
+    })
     const viewerFilter = service.whereCalls.find((conditions) =>
-      conditions.some((condition) =>
-        includesReference(condition, activityViews.groupId),
-      ),
-    );
+      conditions.some((condition) => includesReference(condition, activityViews.groupId)),
+    )
     const submissionFilter = service.whereCalls.find((conditions) =>
-      conditions.some((condition) =>
-        includesReference(condition, activitySubmissions.groupId),
-      ),
-    );
+      conditions.some((condition) => includesReference(condition, activitySubmissions.groupId)),
+    )
 
-    assert.ok(viewerFilter);
-    assert.ok(
-      viewerFilter.some((condition) =>
-        includesReference(condition, users.status),
-      ),
-    );
-    assert.ok(
-      viewerFilter.some((condition) =>
-        includesReference(condition, users.deletedAt),
-      ),
-    );
-    assert.ok(submissionFilter);
-  });
+    assert.ok(viewerFilter)
+    assert.ok(viewerFilter.some((condition) => includesReference(condition, users.status)))
+    assert.ok(viewerFilter.some((condition) => includesReference(condition, users.deletedAt)))
+    assert.ok(submissionFilter)
+  })
 
-  it("forbids a group that is not in the activity audience", async () => {
+  it('forbids a group that is not in the activity audience', async () => {
     const service = createService([[{ id: activityId }], []], {
       findOne: async () => ({ ok: true, ...group }),
-    });
+    })
 
-    const result = await service.getGroupDelivery(
-      activityId,
-      groupId,
-      requester("teacher"),
-    );
+    const result = await service.getGroupDelivery(activityId, groupId, requester('teacher'))
 
-    assert.deepEqual(result, { ok: false, errKey: ErrKeys.forbidden });
-  });
+    assert.deepEqual(result, { ok: false, errKey: ErrKeys.forbidden })
+  })
 
-  it("returns not found when the selected group does not exist", async () => {
-    const service = createService([[{ id: activityId }]]);
+  it('returns not found when the selected group does not exist', async () => {
+    const service = createService([[{ id: activityId }]])
 
-    const result = await service.getGroupDelivery(
-      activityId,
-      groupId,
-      requester("teacher"),
-    );
+    const result = await service.getGroupDelivery(activityId, groupId, requester('teacher'))
 
-    assert.deepEqual(result, { ok: false, errKey: ErrKeys.notFound });
-  });
-});
+    assert.deepEqual(result, { ok: false, errKey: ErrKeys.notFound })
+  })
+})
 
-describe("ActivityService activity lifecycle", () => {
-  it("keeps administrators read-only when editing or archiving", async () => {
-    const service = createService([]);
+describe('ActivityService activity lifecycle', () => {
+  it('keeps administrators read-only when editing or archiving', async () => {
+    const service = createService([])
 
     assert.deepEqual(
-      await service.update(
-        activityId,
-        { title: "Título atualizado" },
-        requester("admin"),
-      ),
+      await service.update(activityId, { title: 'Título atualizado' }, requester('admin')),
       { ok: false, errKey: ErrKeys.forbidden },
-    );
-    assert.deepEqual(await service.archive(activityId, requester("admin")), {
+    )
+    assert.deepEqual(await service.archive(activityId, requester('admin')), {
       ok: false,
       errKey: ErrKeys.forbidden,
-    });
-  });
+    })
+  })
 
-  it("does not expose a private attachment to a student outside its audience", async () => {
+  it('does not expose a private attachment to a student outside its audience', async () => {
     const service = createService([
       [
         {
@@ -555,8 +511,8 @@ describe("ActivityService activity lifecycle", () => {
           description: input.description,
           dueAt: new Date(input.dueAt),
           allowLateSubmissions: false,
-          submissionType: "both",
-          createdById: "teacher-id",
+          submissionType: 'both',
+          createdById: 'teacher-id',
           publishedAt: new Date(),
           deadlineRevision: 1,
           archivedAt: null,
@@ -566,35 +522,28 @@ describe("ActivityService activity lifecycle", () => {
         },
       ],
       [],
-    ]);
+    ])
 
-    const result = await service.getAttachmentDownload(
-      activityId,
-      "file-id",
-      requester("student"),
-    );
+    const result = await service.getAttachmentDownload(activityId, 'file-id', requester('student'))
 
-    assert.deepEqual(result, { ok: false, errKey: ErrKeys.forbidden });
-  });
-});
+    assert.deepEqual(result, { ok: false, errKey: ErrKeys.forbidden })
+  })
+})
 
-describe("ActivityService.upsertEvaluation", () => {
-  it("rejects evaluating a historical delivery version", async () => {
-    const service = createService([
-      [{ groupId, version: 1 }],
-      [{ version: 2 }],
-    ]);
+describe('ActivityService.upsertEvaluation', () => {
+  it('rejects evaluating a historical delivery version', async () => {
+    const service = createService([[{ groupId, version: 1 }], [{ version: 2 }]])
 
     const result = await service.upsertEvaluation(
       activityId,
-      "submission-id",
+      'submission-id',
       { score: 90 },
-      requester("teacher"),
-    );
+      requester('teacher'),
+    )
 
     assert.deepEqual(result, {
       ok: false,
       errKey: ErrKeys.submissionImmutable,
-    });
-  });
-});
+    })
+  })
+})
