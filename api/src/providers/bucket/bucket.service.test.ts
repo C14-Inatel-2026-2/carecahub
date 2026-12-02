@@ -92,7 +92,12 @@ describe('BucketService', () => {
       const buffer = Buffer.from('<svg/>')
 
       await service.upload({
-        file: { buffer, originalname: 'icon.svg', mimetype: 'image/svg+xml', size: buffer.length },
+        file: {
+          buffer,
+          originalname: 'icon.svg',
+          mimetype: 'image/svg+xml',
+          size: buffer.length,
+        },
         isPublic: true,
       })
 
@@ -301,7 +306,10 @@ describe('BucketService', () => {
 
       try {
         await service.upload({ file, isPublic: true })
-        const values = insertBucketFileValues.mock.calls[0][0] as { key: string; url: string }
+        const values = insertBucketFileValues.mock.calls[0][0] as {
+          key: string
+          url: string
+        }
         assert.deepEqual(await readFile(join(directory, values.key)), file.buffer)
         assert.equal(values.url, `http://localhost:3030/uploads/${values.key}`)
         assert.equal(sendToS3.mock.calls.length, 0)
