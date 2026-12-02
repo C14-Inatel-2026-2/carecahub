@@ -100,9 +100,10 @@ Como a instalação é criada antes de a API receber a configuração de produç
 após publicar abra as configurações do App em **Advanced** → **Recent
 deliveries** e reentregue o webhook `installation` com a ação `created`. O
 GitHub mantém entregas para reentrega por três dias e não reenvia falhas
-automaticamente. Se essa entrega já não estiver disponível, reinstale o App,
-atualize `GITHUB_APP_INSTALLATION_ID` com o novo identificador e publique a
-API novamente antes de sincronizar. [Reentregar webhooks de GitHub
+automaticamente. Se essa entrega já não estiver disponível, reinstale o App
+como operação de manutenção, selecionando novamente os mesmos repositórios.
+Atualize `GITHUB_APP_INSTALLATION_ID` com o novo identificador, publique a
+API e confirme o estado **Ativa** antes de sincronizar. [Reentregar webhooks de GitHub
 Apps](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks)
 
 ## 4. Validar e sincronizar
