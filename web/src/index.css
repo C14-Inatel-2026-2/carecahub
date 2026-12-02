@@ -106,8 +106,8 @@
   --highlight-soft-foreground: #c0d9e4;
   --warning: #fbbf24;
   --warning-glow: 0 0 18px rgb(251 191 36 / 48%);
-  --background: #2E2E2E;
-  --orange-accent: #E87D3E;
+  --background: #2e2e2e;
+  --orange-accent: #e87d3e;
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.21 0.006 285.885);
   --card-foreground: oklch(0.985 0 0);
@@ -162,19 +162,11 @@
 }
 
 @utility scrollbar-custom {
-  --scrollbar-track: color-mix(
-    in srgb,
-    var(--sidebar-foreground) 8%,
-    var(--sidebar)
-  );
+  --scrollbar-track: color-mix(in srgb, var(--sidebar-foreground) 8%, var(--sidebar));
 
   --scrollbar-thumb: var(--highlight);
 
-  --scrollbar-thumb-hover: color-mix(
-    in srgb,
-    var(--highlight) 85%,
-    white
-  );
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--highlight) 85%, white);
 
   scrollbar-width: auto;
   scrollbar-color: auto;

@@ -17,7 +17,7 @@ describe('student creation', () => {
       createUserSchema.safeParse({
         ...student,
         classroomId: '48d513dc-5a9e-4f13-9c13-ee27589bb7eb',
-      }).success,
+      }).success
     ).toBe(true)
     expect(manageableRolesByRole.teacher).toEqual(['student'])
     expect(manageableRolesByRole.mentor).toEqual(['student'])

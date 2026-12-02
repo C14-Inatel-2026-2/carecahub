@@ -1,8 +1,8 @@
 import { toast } from 'sonner'
 import type { SWRConfiguration } from 'swr'
+import { useUser } from '@/stores/use-user'
 import { getApiErrorMessage } from './errors'
 import { fetcher } from './fetchers'
-import { useUser } from '@/stores/use-user'
 
 /**
  * Global SWR configuration
