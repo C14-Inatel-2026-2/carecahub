@@ -12,7 +12,7 @@ describe('canShowSubmissionForm', () => {
         hasSubmission: false,
         isLoadingSubmissions: false,
         now,
-      }),
+      })
     ).toBe(true)
     expect(
       canShowSubmissionForm({
@@ -21,7 +21,7 @@ describe('canShowSubmissionForm', () => {
         hasSubmission: true,
         isLoadingSubmissions: false,
         now,
-      }),
+      })
     ).toBe(false)
     expect(
       canShowSubmissionForm({
@@ -30,7 +30,7 @@ describe('canShowSubmissionForm', () => {
         hasSubmission: false,
         isLoadingSubmissions: false,
         now,
-      }),
+      })
     ).toBe(false)
   })
 })
