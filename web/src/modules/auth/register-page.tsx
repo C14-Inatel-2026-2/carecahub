@@ -36,6 +36,7 @@ export function RegisterPage() {
       name: '',
       email: '',
       registration: undefined,
+      classroom: '',
       password: '',
       passwordConfirmation: '',
     },

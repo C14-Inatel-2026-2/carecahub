@@ -33,6 +33,12 @@ export const registerSchema = z
       (registration) => registration !== undefined,
       'Informe uma matrícula válida.'
     ),
+    classroom: z
+      .string()
+      .trim()
+      .min(1, 'Informe sua turma.')
+      .max(2, 'A turma deve ter no máximo 2 caracteres.')
+      .transform((classroom) => classroom.toUpperCase()),
     password: passwordSchema,
     passwordConfirmation: z.string(),
   })

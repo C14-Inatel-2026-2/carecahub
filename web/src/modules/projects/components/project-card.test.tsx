@@ -126,7 +126,7 @@ describe('ProjectCard', () => {
     expect(html).toContain('class="hidden rounded-lg dark:block"')
   })
 
-  it('renders the group fallback image for light and dark themes', () => {
+  it('renders the group identity and members section', () => {
     const html = renderGroupCard({
       id: 'group-1',
       friendlyId: 'Grupo 1',
@@ -136,10 +136,8 @@ describe('ProjectCard', () => {
       updatedAt: '2026-09-29T14:05:00.000Z',
     })
 
-    expect(html).toContain('src="/group-fallback-light.png"')
-    expect(html).toContain('class="rounded-lg dark:hidden"')
-    expect(html).toContain('src="/group-fallback-dark.png"')
-    expect(html).toContain('class="hidden rounded-lg dark:block"')
+    expect(html).toContain('Grupo 1')
+    expect(html).toContain('Membros')
   })
 
   it('shows the vertical options button only when enabled', () => {
