@@ -24,7 +24,7 @@ vi.mock('@/stores/use-user', () => ({
   useUser: (selector: (state: { user: LoggedUser | null }) => unknown) =>
     selector({ user: mocks.user }),
 }))
-vi.mock('@/modules/projects/components/project-card', () => ({
+vi.mock('@/modules/groups/group-card', () => ({
   GroupCard: (props: typeof mocks.cardProps) => {
     mocks.cardProps = props
     return <div>Grupo</div>

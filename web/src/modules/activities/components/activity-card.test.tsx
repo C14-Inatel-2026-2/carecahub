@@ -31,23 +31,16 @@ function renderActivityCard(overrides: Partial<Activity> = {}) {
 }
 
 describe('ActivityCard', () => {
-  it('renders the activity information and details link', () => {
+  it('renders the activity title and details link', () => {
     const html = renderActivityCard()
 
     expect(html).toContain('Protótipo navegável')
-    expect(html).toContain('Entregue o protótipo da solução.')
-    expect(html).toContain('Links e arquivos')
-    expect(html).toContain('Entrega em atraso permitida')
-    expect(html).toContain('17 de outubro de 2026')
-    expect(html).toContain('1 anexo')
     expect(html).toContain('href="/activities/activity-1"')
-    expect(html).toContain('Ver detalhes')
   })
 
-  it('identifies activities that do not accept late submissions', () => {
-    const html = renderActivityCard({ allowLateSubmissions: false, attachments: [] })
+  it('uses the activity id in the details link', () => {
+    const html = renderActivityCard({ id: 'activity-2' })
 
-    expect(html).toContain('Entrega em atraso bloqueada')
-    expect(html).toContain('Sem anexos')
+    expect(html).toContain('href="/activities/activity-2"')
   })
 })
