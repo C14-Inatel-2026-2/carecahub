@@ -69,9 +69,6 @@ export function ActivityGroupDeliveryContent({
           <p className='text-sm text-muted-foreground'>{activity.title}</p>
           <h1 className='text-lg font-medium'>Entrega do {delivery.group.friendlyId}</h1>
         </div>
-        <p className='text-sm text-muted-foreground'>
-          Prazo: {new Date(activity.dueAt).toLocaleString('pt-BR')}
-        </p>
       </div>
 
       <div className='mt-6 grid gap-4 lg:grid-cols-2'>

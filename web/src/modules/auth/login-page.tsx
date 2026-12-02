@@ -8,6 +8,7 @@ import { LabeledInput } from '@/components/form-fields/labeled-input'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FieldError, FieldGroup } from '@/components/ui/field'
+import { useIsMobile } from '@/lib/use-mobile'
 import { loginMockUser } from '@/mocks/auth'
 import { isMockAPIEnabled } from '@/mocks/config'
 import { appRoutes } from '@/router/routes'
@@ -19,6 +20,7 @@ type LoginFormValues = z.infer<typeof loginSchema>
 export function LoginPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const isMobile = useIsMobile()
   const setUser = useUser((state) => state.setUser)
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -68,6 +70,11 @@ export function LoginPage() {
       <Card
         aria-label='Acesso ao CarecaHub'
         className='grid w-full max-w-4xl gap-0 overflow-hidden rounded-xl border bg-card p-0 shadow-sm ring-0 md:h-[min(44rem,calc(100dvh-4rem))] md:grid-cols-[0.9fr_1.1fr]'
+        style={{
+          backgroundImage: isMobile
+            ? 'radial-gradient(circle at bottom, color-mix(in srgb, var(--highlight) 25%, transparent), transparent 70%)'
+            : 'radial-gradient(circle at bottom left, color-mix(in srgb, var(--highlight) 25%, transparent), transparent 70%)',
+        }}
       >
         <div className='flex flex-col px-6 py-6 sm:px-8 md:py-6'>
           <div className='flex items-center gap-2.5'>
@@ -88,12 +95,11 @@ export function LoginPage() {
             <FormSchemaProvider schema={loginSchema}>
               <FieldGroup>
                 <LabeledInput
-                  label='E-mail'
+                  label='E-mail institucional'
                   showRequiredIndicator={false}
                   id='login-email'
                   type='email'
                   autoComplete='email'
-                  autoFocus
                   className='h-10'
                   {...form.register('username')}
                   error={form.formState.errors.username?.message}
@@ -125,6 +131,7 @@ export function LoginPage() {
                 type='button'
                 variant='link'
                 className='h-auto p-0 text-xs font-bold hover:underline'
+                onClick={() => navigate('/register', { replace: true })}
                 aria-label='Cadastre-se'
               >
                 Cadastre-se

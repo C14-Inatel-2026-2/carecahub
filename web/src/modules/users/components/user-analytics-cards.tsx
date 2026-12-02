@@ -18,7 +18,7 @@ export function UserAnalyticsCards({ data, error, isLoading, onRetry }: UserAnal
   if (isLoading) {
     return (
       <div
-        className='mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5'
+        className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5'
         aria-label='Carregando indicadores de usuários'
         aria-busy='true'
       >
@@ -40,7 +40,7 @@ export function UserAnalyticsCards({ data, error, isLoading, onRetry }: UserAnal
   if (error || !data) {
     return (
       <div
-        className='mt-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3'
+        className='flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3'
         role='alert'
       >
         <p className='text-sm text-destructive'>
@@ -54,18 +54,23 @@ export function UserAnalyticsCards({ data, error, isLoading, onRetry }: UserAnal
   }
 
   return (
-    <div className='mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5'>
+    <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5'>
       {getUserAnalyticsMetrics(data).map((metric, index) => {
         const Icon = metricIcons[index]
 
         return (
           <Card key={metric.key} size='sm' className='min-w-0 gap-2'>
-            <CardHeader className='flex-row items-center justify-between gap-2'>
-              <p className='truncate text-sm text-muted-foreground'>{metric.label}</p>
-              <Icon className='size-4 shrink-0 text-icon-muted' aria-hidden='true' />
-            </CardHeader>
-            <CardContent>
-              <p className='text-2xl font-semibold tabular-nums text-foreground'>{metric.value}</p>
+            <CardContent className='flex flex-row justify-start items-center gap-4 px-4'>
+              <div className='bg-muted-foreground/10 rounded-full p-3'>
+                <Icon className='size-6 shrink-0 text-icon-muted' aria-hidden='true' />
+              </div>
+
+              <div>
+                <p className='truncate text-sm text-muted-foreground'>{metric.label}</p>
+                <p className='text-2xl font-semibold tabular-nums text-foreground'>
+                  {metric.value}
+                </p>
+              </div>
             </CardContent>
           </Card>
         )

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AppSidebar } from '@/components/layout/app-sidebar'
@@ -15,6 +15,12 @@ const commonPages = [
   appRoutes.notifications,
   appRoutes.activities,
 ] satisfies AppRoute[]
+
+type ScrollMetrics = Pick<HTMLElement, 'clientHeight' | 'scrollHeight' | 'scrollTop'>
+
+export function shouldShowScrollFade({ clientHeight, scrollHeight, scrollTop }: ScrollMetrics) {
+  return scrollHeight > clientHeight && scrollTop + clientHeight < scrollHeight - 1
+}
 
 export function isAllowedPath(pathname: string, allowedPages: readonly string[]) {
   return allowedPages.some(
@@ -50,6 +56,8 @@ export function isAllowedPathForRole(pathname: string, role: UserRole) {
 export function AuthLayout() {
   const { user, isLoading, loadUser } = useUser()
   const { pathname } = useLocation()
+  const contentPanelRef = useRef<HTMLDivElement>(null)
+  const [showScrollFade, setShowScrollFade] = useState(false)
 
   useEffect(() => {
     void loadUser()
@@ -64,6 +72,28 @@ export function AuthLayout() {
       })
     }
   }, [isLoading, user, isAllowedPage])
+
+  useEffect(() => {
+    const panel = contentPanelRef.current
+    if (!panel) return
+
+    const updateScrollFade = () => setShowScrollFade(shouldShowScrollFade(panel))
+    updateScrollFade()
+    panel.addEventListener('scroll', updateScrollFade, { passive: true })
+
+    const resizeObserver = new ResizeObserver(updateScrollFade)
+    resizeObserver.observe(panel)
+    if (panel.firstElementChild) resizeObserver.observe(panel.firstElementChild)
+
+    const mutationObserver = new MutationObserver(updateScrollFade)
+    mutationObserver.observe(panel, { childList: true, subtree: true })
+
+    return () => {
+      panel.removeEventListener('scroll', updateScrollFade)
+      resizeObserver.disconnect()
+      mutationObserver.disconnect()
+    }
+  }, [])
 
   if (isLoading) {
     return <main className='grid min-h-svh place-items-center'>Carregando…</main>
@@ -80,8 +110,26 @@ export function AuthLayout() {
   return (
     <SidebarProvider style={{ '--sidebar-width': '19rem' } as CSSProperties}>
       <AppSidebar user={user} />
-      <SidebarInset className='flex min-h-0 min-w-0 flex-1 flex-col bg-muted/30'>
-        <Outlet />
+      <SidebarInset className='flex h-svh min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background p-2 md:pl-0'>
+        <div
+          data-slot='app-content-panel'
+          className='relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-sidebar text-sidebar-foreground shadow-sm ring-1 ring-sidebar-border'
+        >
+          <div
+            ref={contentPanelRef}
+            data-slot='app-content-scroll-viewport'
+            className='flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto'
+          >
+            <Outlet />
+          </div>
+          {showScrollFade && (
+            <div
+              aria-hidden='true'
+              data-slot='app-content-scroll-fade'
+              className='pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-[radial-gradient(ellipse_70%_100%_at_50%_100%,hsl(var(--sidebar))_20%,transparent_72%)]'
+            />
+          )}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   )

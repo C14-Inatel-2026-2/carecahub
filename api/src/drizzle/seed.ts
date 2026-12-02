@@ -27,6 +27,8 @@ export function getSeedConfig(environment: Record<string, string | undefined>) {
 const seedIds = {
   admin: '00000000-0000-4000-8000-000000000001',
 
+  teacher1: '00000000-0000-4000-8000-000000000040',
+
   student1: '00000000-0000-4000-8000-000000000002',
   student2: '00000000-0000-4000-8000-000000000003',
   student3: '00000000-0000-4000-8000-000000000004',
@@ -418,6 +420,29 @@ export async function seed(environment: Record<string, string | undefined> = pro
       await tx.insert(users).values(admin).onConflictDoUpdate({
         target: users.id,
         set: admin,
+      })
+
+      //
+      // TEACHER
+      //
+      const teacher = {
+        id: seedIds.teacher1,
+        name: 'Teacher Seed',
+        email: 'teacher@carecahub.local',
+        registration: 1100001,
+        githubName: 'carecahub-teacher',
+        classroom: null,
+        password: adminPassword,
+        role: 'teacher' as const,
+        status: 'active' as const,
+        groupId: null,
+        deletedAt: null,
+        updatedAt: now,
+      }
+
+      await tx.insert(users).values(teacher).onConflictDoUpdate({
+        target: users.id,
+        set: teacher,
       })
 
       //

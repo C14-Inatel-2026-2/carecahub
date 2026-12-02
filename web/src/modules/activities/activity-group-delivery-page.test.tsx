@@ -70,7 +70,7 @@ describe('ActivityGroupDeliveryContent', () => {
     expect(html).toContain('Grupo 1')
     expect(html).toContain('CarecaHub')
     expect(html).toContain('Visualizado por Ana')
-    expect(html).toContain('Entrega versão 1')
+    expect(html).toContain('Entrega 1')
     expect(html).not.toContain('Avaliar')
   })
 

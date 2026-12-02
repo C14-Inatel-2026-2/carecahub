@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useList } from '@/api'
 import { type ColumnDef, DataTable } from '@/components/data-table'
 import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 import { isMockAPIEnabled } from '@/mocks/config'
 import { mockUsers } from '@/mocks/users'
 import { profileRoute } from '@/router/routes'
@@ -97,67 +98,73 @@ export function UsersPage() {
   ]
 
   return (
-    <section className='w-full px-4 py-5 md:px-6 lg:px-8'>
-      <div className='flex flex-wrap items-end justify-between gap-4'>
-        <div>
-          <h1 className='text-lg font-medium'>{user?.role === 'admin' ? 'Usuários' : 'Alunos'}</h1>
-          <p className='mt-0.5 text-xs text-muted-foreground'>
-            Gerencie {user?.role === 'admin' ? 'os usuários' : 'os alunos'} com acesso ao CarecaHub.
-          </p>
-        </div>
-        <div className='flex w-full items-center gap-2 sm:w-auto'>
-          <label htmlFor='users-search' className='relative min-w-0 flex-1 sm:w-72 sm:flex-none'>
-            <span className='sr-only'>Buscar usuários</span>
-            <Search className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-icon-muted' />
-            <Input
-              id='users-search'
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className='pl-8'
-              placeholder='Buscar usuários…'
-            />
-          </label>
-          {user?.role === 'admin' && (
+    <section className='w-full'>
+      <div className='sticky top-0 z-10 bg-card gap-4 px-4 py-5 md:px-6 lg:px-8'>
+        <div className='flex flex-row justify-between w-full items-center gap-2 sm:w-auto'>
+          <div>
+            <h1 className='text-lg font-medium'>
+              {user?.role === 'admin' ? 'Usuários' : 'Alunos'}
+            </h1>
+            <p className='mt-0.5 text-xs text-muted-foreground'>
+              Gerencie {user?.role === 'admin' ? 'os usuários' : 'os alunos'} com acesso ao
+              CarecaHub.
+            </p>
+          </div>
+          {(user?.role === 'admin' || user?.role === 'teacher') && (
             <CreateUserDialog requesterRole={user.role} onCreated={refreshUsers} />
           )}
         </div>
+
+        <label htmlFor='users-search' className='relative mt-6 block max-w-md'>
+          <span className='sr-only'>Buscar usuários</span>
+          <Search className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-icon-muted' />
+          <Input
+            id='users-search'
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className='pl-8'
+            placeholder='Buscar usuários…'
+          />
+        </label>
       </div>
 
-      {isAdmin && (
-        <UserAnalyticsCards
-          data={userAnalytics}
-          error={userAnalyticsError}
-          isLoading={isLoadingUserAnalytics}
-          onRetry={() => void mutateUserAnalytics()}
-        />
-      )}
+      <div className='px-4 py-5 md:px-6 lg:px-8'>
+        {isAdmin && (
+          <UserAnalyticsCards
+            data={userAnalytics}
+            error={userAnalyticsError}
+            isLoading={isLoadingUserAnalytics}
+            onRetry={() => void mutateUserAnalytics()}
+          />
+        )}
 
-      <div className='mt-5' aria-busy={isLoadingUsers}>
-        <DataTable
-          data={users}
-          columns={columns}
-          isLoading={isLoadingUsers}
-          searchValue={search}
-          onSearchChange={setSearch}
-          onRowClick={(listedUser) => {
-            if (listedUser.githubName) {
-              navigate(profileRoute(listedUser.githubName), {
-                state: { user: listedUser },
-              })
+        <div className={cn(isAdmin ? 'mt-5' : '')} aria-busy={isLoadingUsers}>
+          <DataTable
+            data={users}
+            columns={columns}
+            isLoading={isLoadingUsers}
+            searchValue={search}
+            onSearchChange={setSearch}
+            onRowClick={(listedUser) => {
+              if (listedUser.githubName) {
+                navigate(profileRoute(listedUser.githubName), {
+                  state: { user: listedUser },
+                })
+              }
+            }}
+            searchFunction={(listedUser, term) => {
+              const query = term.toLocaleLowerCase()
+              return [listedUser.name, listedUser.email, listedUser.role].some((value) =>
+                value.toLocaleLowerCase().includes(query)
+              )
+            }}
+            emptyStateIcon={<Users className='size-8 text-icon-muted' />}
+            emptyStateTitle={search ? 'Nenhum usuário encontrado' : 'Nenhum usuário'}
+            emptyStateDescription={
+              search ? 'Tente outro nome, e-mail ou função.' : 'Crie a primeira conta de usuário.'
             }
-          }}
-          searchFunction={(listedUser, term) => {
-            const query = term.toLocaleLowerCase()
-            return [listedUser.name, listedUser.email, listedUser.role].some((value) =>
-              value.toLocaleLowerCase().includes(query)
-            )
-          }}
-          emptyStateIcon={<Users className='size-8 text-icon-muted' />}
-          emptyStateTitle={search ? 'Nenhum usuário encontrado' : 'Nenhum usuário'}
-          emptyStateDescription={
-            search ? 'Tente outro nome, e-mail ou função.' : 'Crie a primeira conta de usuário.'
-          }
-        />
+          />
+        </div>
       </div>
     </section>
   )

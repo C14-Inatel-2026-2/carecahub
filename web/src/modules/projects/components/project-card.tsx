@@ -138,8 +138,8 @@ export function GroupCard({
 }) {
   return (
     <div className='h-full flex flex-col p-5 gap-2 bg-card rounded-sm border shadow-lg/40 shadow-foreground/10 border border-border/70'>
-      <img src='/group-fallback-light.png' className='rounded-lg dark:hidden' />
-      <img src='/group-fallback-dark.png' className='hidden rounded-lg dark:block' />
+      {/* <img src='/group-fallback-light.png' className='rounded-lg dark:hidden' />
+      <img src='/group-fallback-dark.png' className='hidden rounded-lg dark:block' /> */}
 
       <div className='mt-2 flex w-full items-start justify-between gap-2'>
         <div className='flex flex-wrap items-center gap-2'>

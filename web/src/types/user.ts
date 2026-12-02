@@ -40,7 +40,7 @@ const optionalText = (maxLength: number, message: string) =>
     .optional()
     .transform((value) => (value === '' ? undefined : value))
 
-const registrationSchema = z.preprocess(
+export const registrationSchema = z.preprocess(
   (value) => (value === '' || value === undefined ? undefined : value),
   z.coerce
     .number({ error: 'Informe uma matrícula válida.' })

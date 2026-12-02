@@ -45,33 +45,34 @@ export function MentorsPage() {
   ]
 
   return (
-    <section className='w-full px-4 py-5 md:px-6 lg:px-8'>
-      <div className='flex flex-wrap items-end justify-between gap-4'>
-        <div>
-          <h1 className='text-lg font-medium'>Monitores</h1>
-          <p className='mt-0.5 text-xs text-muted-foreground'>
-            Gerencie as os monitores da disciplina dentro do CarecaHub.
-          </p>
-        </div>
-        <div className='flex w-full items-center gap-2 sm:w-auto'>
-          <label htmlFor='users-search' className='relative min-w-0 flex-1 sm:w-72 sm:flex-none'>
-            <span className='sr-only'>Buscar monitores</span>
-            <Search className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-icon-muted' />
-            <Input
-              id='users-search'
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className='pl-8'
-              placeholder='Buscar monitores…'
-            />
-          </label>
-          {user?.role === 'admin' && (
+    <section className='w-full'>
+      <div className='sticky top-0 z-10 bg-card gap-4 px-4 py-5 md:px-6 lg:px-8'>
+        <div className='flex flex-row justify-between w-full items-center gap-2 sm:w-auto'>
+          <div>
+            <h1 className='text-lg font-medium'>Monitores</h1>
+            <p className='mt-0.5 text-xs text-muted-foreground'>
+              Gerencie as os monitores da disciplina dentro do CarecaHub.
+            </p>
+          </div>
+          {(user?.role === 'admin' || user?.role === 'teacher') && (
             <CreateMentorDialog requesterRole={user.role} onCreated={() => void mutate()} />
           )}
         </div>
+
+        <label htmlFor='mentors-search' className='relative mt-6 block max-w-md'>
+          <span className='sr-only'>Buscar monitores</span>
+          <Search className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-icon-muted' />
+          <Input
+            id='mentors-search'
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className='pl-8'
+            placeholder='Buscar monitores…'
+          />
+        </label>
       </div>
 
-      <div className='mt-5' aria-busy={isLoadingUsers}>
+      <div className='px-4 py-5 md:px-6 lg:px-8' aria-busy={isLoadingUsers}>
         <DataTable
           data={users}
           columns={columns}

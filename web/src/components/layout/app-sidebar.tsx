@@ -30,6 +30,7 @@ import {
   SidebarSeparator,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { cn } from '@/lib/utils'
 import { logoutMockUser } from '@/mocks/auth'
 import { isMockAPIEnabled } from '@/mocks/config'
 import { ChangePasswordDialog } from '@/modules/auth/dialogs/change-password-dialog'
@@ -95,14 +96,17 @@ export function AppSidebar({ user }: { user: LoggedUser }) {
         variant='default'
         size='icon'
         aria-label={state === 'expanded' ? 'Recolher menu' : 'Expandir menu'}
-        className='absolute top-9 right-1.5 z-20 hidden translate-x-1/2 rounded-lg border-sidebar-border bg-sidebar text-sidebar-foreground shadow-sm after:absolute after:-inset-2 after:rounded-full hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:translate-y-0! md:inline-flex'
+        className={cn(
+          'absolute top-9 z-999 hidden translate-x-1/2 rounded-lg border-sidebar-border bg-sidebar text-sidebar-foreground shadow-sm after:absolute after:-inset-2 after:rounded-full hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:translate-y-0! md:inline-flex',
+          state === 'expanded' ? 'right-4' : 'right-2'
+        )}
         onClick={toggleSidebar}
       >
         {state === 'expanded' ? <ChevronLeft /> : <ChevronRight />}
       </Button>
       <SidebarHeader className='px-3 pt-3 pb-2 group-data-[collapsible=icon]:px-3'>
-        <div className='flex h-16 items-center gap-2.5 px-1'>
-          <span className='flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md'>
+        <div className='flex h-16 items-center gap-2.5 px-2'>
+          <span className='flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md'>
             <img src='/carecahub.png' alt='' className='size-full object-contain' />
           </span>
           <span className='truncate text-base font-medium tracking-tight group-data-[collapsible=icon]:hidden'>

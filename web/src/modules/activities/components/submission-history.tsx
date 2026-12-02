@@ -1,3 +1,4 @@
+import { FileText } from 'lucide-react'
 import { useState } from 'react'
 import { API_BASE_URL } from '@/api/fetchers'
 import { writer } from '@/api/writer'
@@ -37,7 +38,7 @@ export function SubmissionHistory({
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <div className='w-full'>
                 <p className='flex flex-row justify-between items-center font-medium'>
-                  Entrega versão {submission.version}
+                  Entrega {submission.version}
                   <div className='flex flex-row gap-2 justify-center items-center'>
                     {submission.score !== null && <Badge>Nota: {submission.score}</Badge>}
                   </div>
@@ -95,9 +96,9 @@ export function SubmissionHistory({
               ))}
               {submission.files.map((file) => (
                 <button
-                  key={file.id}
                   type='button'
-                  className='text-left text-primary underline-offset-4 hover:underline'
+                  className='flex w-full items-center gap-2 rounded-md border border-border/70 bg-muted/30 px-3 py-2 text-left text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+                  aria-label={`Abrir ${file.filename}`}
                   onClick={async () => {
                     const response = await fetch(
                       `${API_BASE_URL}/activities/${activityId}/submissions/${submission.id}/files/${file.id}/download`,
@@ -107,7 +108,8 @@ export function SubmissionHistory({
                     if (data.url) window.open(data.url, '_blank', 'noopener,noreferrer')
                   }}
                 >
-                  {file.filename}
+                  <FileText className='size-4 shrink-0 text-muted-foreground' aria-hidden='true' />
+                  <span className='truncate'>{file.filename}</span>
                 </button>
               ))}
             </div>
