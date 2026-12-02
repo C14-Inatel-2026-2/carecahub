@@ -105,7 +105,5 @@ export function useGet<T extends keyof ResponseTypeMap>(
       ? `${basePath}${buildQueryString(query)}`
       : basePath
 
-  return useSWR<ResponseTypeMap[T]>(
-    disabled || !basePath ? null : url ? { url, userId } : null
-  )
+  return useSWR<ResponseTypeMap[T]>(disabled || !basePath ? null : url ? { url, userId } : null)
 }

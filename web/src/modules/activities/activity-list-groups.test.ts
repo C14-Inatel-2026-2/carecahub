@@ -77,7 +77,7 @@ describe('getStudentActivitySections', () => {
           submission: { id: 'submission-1', submittedAt: now.toISOString(), isLate: false },
         }),
       ],
-      now,
+      now
     )
 
     expect(updateAt).toEqual(new Date('2026-11-25T12:00:00.001Z'))

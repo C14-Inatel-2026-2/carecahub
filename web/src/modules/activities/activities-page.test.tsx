@@ -54,7 +54,7 @@ function renderPage(user: LoggedUser, activities: Activity[]) {
       <MemoryRouter>
         <ActivitiesPage />
       </MemoryRouter>
-    </SWRConfig>,
+    </SWRConfig>
   )
 }
 
@@ -92,10 +92,9 @@ describe('ActivitiesPage', () => {
   })
 
   it('keeps the ungrouped list for staff members', () => {
-    renderPage(
-      { ...student, id: 'teacher-1', role: 'teacher' },
-      [activity({ title: 'Atividade da turma' })],
-    )
+    renderPage({ ...student, id: 'teacher-1', role: 'teacher' }, [
+      activity({ title: 'Atividade da turma' }),
+    ])
 
     expect(screen.getByText('Atividade da turma')).toBeTruthy()
     expect(screen.queryByText('Atrasadas/Não entregues')).toBeNull()
