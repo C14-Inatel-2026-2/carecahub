@@ -540,7 +540,8 @@ export class ActivityService implements IActivityService {
         .set({ invalidatedAt, updatedAt: invalidatedAt })
         .where(eq(activitySubmissions.id, submission.id))
         .returning({ invalidatedAt: activitySubmissions.invalidatedAt })
-      if (!updated?.invalidatedAt) return { ok: false as const, errKey: ErrKeys.internalServerError }
+      if (!updated?.invalidatedAt)
+        return { ok: false as const, errKey: ErrKeys.internalServerError }
       return { ok: true as const, invalidatedAt: updated.invalidatedAt }
     })
   }
@@ -771,7 +772,7 @@ export class ActivityService implements IActivityService {
         and(
           eq(activitySubmissions.activityId, activityId),
           eq(activitySubmissions.groupId, submission.groupId),
-            isNull(activitySubmissions.invalidatedAt),
+          isNull(activitySubmissions.invalidatedAt),
         ),
       )
       .orderBy(desc(activitySubmissions.version))
@@ -836,7 +837,12 @@ export class ActivityService implements IActivityService {
         })
         .from(activitySubmissions)
         .innerJoin(users, eq(activitySubmissions.submittedById, users.id))
-        .where(and(eq(activitySubmissions.activityId, activityId), isNull(activitySubmissions.invalidatedAt))),
+        .where(
+          and(
+            eq(activitySubmissions.activityId, activityId),
+            isNull(activitySubmissions.invalidatedAt),
+          ),
+        ),
     ])
     const latest = new Map<
       string,
