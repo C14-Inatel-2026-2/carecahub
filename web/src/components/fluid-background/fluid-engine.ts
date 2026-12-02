@@ -6,7 +6,6 @@ type Splat = { x: number; y: number; vx: number; vy: number; color: RGB; amount:
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const rgb = (hex: string): RGB => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255) as unknown as RGB;
 const palette = C.colors.map(rgb);
-const bg = rgb(C.background);
 
 export function getFluidGridDimensions(width: number, height: number, devicePixelRatio = 1) {
   const density = Math.min(Math.max(devicePixelRatio, 1), C.maxResolution / C.resolution)
@@ -128,6 +127,8 @@ export class FluidSimulation {
   }
 
   render() {
+    const light = document.documentElement.classList.contains('light');
+    const bg = rgb(light ? C.lightBackground : C.background);
     const data = this.image.data;
     for (let i = 0; i < this.width * this.height; i++) {
       const k = i * 4;
@@ -135,7 +136,7 @@ export class FluidSimulation {
       const tone = peak > 1e-6 ? (1 - Math.exp(-peak * 1.35)) / peak : 0;
       for (let c = 0; c < 3; c++) {
         const ink = this.dye[c][i] * tone;
-        data[k + c] = 255 * (bg[c] + (1 - bg[c]) * ink);
+        data[k + c] = 255 * (light ? bg[c] * (1 - peak * tone) + ink : bg[c] + (1 - bg[c]) * ink);
       }
       data[k + 3] = 255;
     }

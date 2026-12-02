@@ -20,7 +20,8 @@ export function FluidBackground({ children, className = '', mode = 'section', in
     return mountFluid(canvas.current, interactive);
   }, [interactive]);
   const variables = {
-    '--fluid-bg': C.background,
+    '--fluid-dark-bg': C.background,
+    '--fluid-light-bg': C.lightBackground,
     '--fluid-opacity': C.opacity,
     '--fluid-overlay': C.overlayOpacity,
     '--fluid-color-a': C.colors[0],

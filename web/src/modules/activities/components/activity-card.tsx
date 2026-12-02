@@ -20,14 +20,6 @@ export function ActivityCard({ activity }: { activity: Activity }) {
           <h2 className="truncate font-medium">{activity.title}</h2>
         </div>
       </div>
-      <p className="line-clamp-2 text-left text-sm text-muted-foreground">{activity.description}</p>
-      <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-        <span>{activity.submissionType === 'both' ? 'Links e arquivos' : activity.submissionType === 'links' ? 'Links' : 'Arquivos PDF'}</span>
-        <span>{activity.allowLateSubmissions ? 'Entrega em atraso permitida' : 'Entrega em atraso bloqueada'}</span>
-        <span>{activity.attachments.length ? `${activity.attachments.length} anexo(s)` : 'Sem anexos'}</span>
-        <span>Prazo: {new Date(activity.dueAt).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-      </div>
-      <span className="sr-only">Ver detalhes</span>
     </Button>
   );
 }

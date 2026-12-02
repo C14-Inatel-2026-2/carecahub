@@ -207,16 +207,40 @@ export function AuthLayout() {
         </header>
         <div
           data-slot="app-content-panel"
-          className="relative mt-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-sidebar text-sidebar-foreground shadow-sm ring-1 ring-sidebar-border md:mt-0"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at bottom right, color-mix(in srgb, var(--highlight) 25%, transparent), transparent 70%)",
-          }}
+          className="
+            scrollbar-custom
+            relative isolate mt-2 flex min-h-0 flex-1 flex-col
+            overflow-hidden rounded-lg bg-sidebar
+            text-sidebar-foreground shadow-sm
+            ring-1 ring-sidebar-border md:mt-0
+
+            before:pointer-events-none
+            before:absolute
+            before:-z-20
+            before:bottom-0
+            before:right-0
+            before:h-[110%]
+            before:w-[100%]
+            before:translate-x-[45%]
+            before:translate-y-[45%]
+            before:rounded-full
+            before:bg-[var(--highlight)]
+            before:opacity-30
+            before:blur-[220px]
+            before:content-['']
+            after:pointer-events-none-
+            after:absolute
+            after:-z-10
+            after:inset-0
+            after:rounded-[inherit]
+            after:opacity-[0.045]
+            after:content-['']
+          "
         >
           <div
             ref={contentPanelRef}
             data-slot="app-content-scroll-viewport"
-            className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
+            className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto scrollbar-custom"
           >
             <Outlet />
           </div>

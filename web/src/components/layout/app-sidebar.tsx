@@ -228,7 +228,7 @@ export function AppSidebar({
       {!isMobile && (
         <>
           <SidebarSeparator className="w-[15.3rem]! mx-auto group-data-[collapsible=icon]:w-12!" />
-          <SidebarFooter className="px-4 pt-3 pb-2 group-data-[collapsible=icon]:px-1">
+          <SidebarFooter className="px-4 pt-3 pb-2 group-data-[collapsible=icon]:px-1 overflow-hidden">
             <div className="flex flex-wrap items-center justify-start gap-2 py-2 text-sm group-data-[collapsible=icon]:justify-center">
               <UserAccountMenu
                 user={user}
@@ -239,7 +239,7 @@ export function AppSidebar({
                     size="xl"
                     aria-label="Abrir menu da conta"
                     variant="ghost"
-                    className="font-normal group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:p-0!"
+                    className="w-full justify-start overflow-hidden font-normal group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:justify-center! group-data-[collapsible=icon]:p-0!"
                   >
                     {avatarUrl ? (
                       <img
@@ -250,11 +250,13 @@ export function AppSidebar({
                     ) : (
                       <CircleUserRound className="size-8 text-highlight-soft-foreground" />
                     )}
-                    <div className="hidden flex-col items-start gap-1 leading-tight sm:flex group-data-[collapsible=icon]:hidden!">
+                    <div className="hidden min-w-0 flex-1 flex-col items-start gap-1 leading-tight sm:flex group-data-[collapsible=icon]:hidden!">
                       <span className="text-xs uppercase text-muted-foreground">
                         {userRoleLabels[user.role]}
                       </span>
-                      <span className="text-sm font-semibold">{user.name}</span>
+                      <span className="w-full text-start truncate text-sm font-semibold">
+                        {user.name}
+                      </span>
                     </div>
                   </Button>
                 }

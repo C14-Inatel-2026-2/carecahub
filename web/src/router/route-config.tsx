@@ -5,6 +5,7 @@ import { ActivityComposerPage } from "@/modules/activities/activity-composer-pag
 import { ActivityDetailsPage } from "@/modules/activities/activity-details-page";
 import { ActivityGroupDeliveryPage } from "@/modules/activities/activity-group-delivery-page";
 import { LoginPage } from "@/modules/auth/login-page";
+import { AuthLoadingPage } from "@/modules/auth/auth-loading-page";
 import { GroupsPage } from "@/modules/groups/groups-page";
 import { HomePage } from "@/modules/home/home-page";
 import { MentorsPage } from "@/modules/mentors/mentors-page";
@@ -25,6 +26,7 @@ import { ClassroomDetailsPage } from '@/modules/classrooms/classroom-details-pag
 export const appRouterRoutes = [
   { path: appRoutes.login, Component: LoginPage },
   { path: appRoutes.register, Component: RegisterPage },
+  { path: appRoutes.authLoading, Component: AuthLoadingPage },
   {
     Component: AuthLayout,
     children: [
