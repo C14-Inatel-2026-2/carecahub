@@ -6,9 +6,11 @@ import { env } from '@/providers/config/env'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { GitHubService } from '@/providers/github/github.service'
 import { installationStates } from '@/providers/github/github-app.types'
+import { ErrKeys } from '@/types'
 import { PendingGitHubRepositoryDto } from './dto/get-github-integration.dto'
 import type {
   GitHubIntegrationOutput,
+  GitHubRepositorySyncOutput,
   GitHubRepositorySyncResult,
 } from './github-integration.interface'
 
@@ -22,59 +24,42 @@ export class GitHubIntegrationService {
   async getStatus(): GitHubIntegrationOutput {
     const db = this.database.db
     const activeRepository = this.activeRepository()
-    const installationId = env.GITHUB_APP_ENABLED && env.GITHUB_APP_INSTALLATION_ID
-    const [[integrated], pendingRepositories, [lastWebhook], [transition]] = await Promise.all([
-      db
-        .select({ count: count() })
-        .from(repositories)
-        .where(and(activeRepository, isNotNull(repositories.githubRepositoryId))),
-      db
-        .select({ id: repositories.id, url: repositories.url })
-        .from(repositories)
-        .where(and(activeRepository, isNull(repositories.githubRepositoryId)))
-        .orderBy(repositories.url),
-      db
-        .select({ receivedAt: githubWebhookDeliveries.receivedAt })
-        .from(githubWebhookDeliveries)
-        .orderBy(desc(githubWebhookDeliveries.receivedAt))
-        .limit(1),
-      installationId
-        ? db
-            .select({ action: githubWebhookDeliveries.action })
-            .from(githubWebhookDeliveries)
-            .where(
-              and(
-                eq(githubWebhookDeliveries.installationId, BigInt(installationId)),
-                eq(githubWebhookDeliveries.eventName, 'installation'),
-                inArray(githubWebhookDeliveries.action, Object.keys(installationStates)),
-              ),
-            )
-            .orderBy(
-              // For one installation ID creation happens first and deletion is final.
-              desc(sql`${githubWebhookDeliveries.action} = 'deleted'`),
-              sql`${githubWebhookDeliveries.action} = 'created'`,
-              desc(
-                sql`coalesce(${githubWebhookDeliveries.installationUpdatedAt}, ${githubWebhookDeliveries.receivedAt})`,
-              ),
-              desc(githubWebhookDeliveries.receivedAt),
-              desc(githubWebhookDeliveries.id),
-            )
-            .limit(1)
-        : [],
-    ])
+    const [[integrated], pendingRepositories, [lastWebhook], installationState] = await Promise.all(
+      [
+        db
+          .select({ count: count() })
+          .from(repositories)
+          .where(and(activeRepository, isNotNull(repositories.githubRepositoryId))),
+        db
+          .select({ id: repositories.id, url: repositories.url })
+          .from(repositories)
+          .where(and(activeRepository, isNull(repositories.githubRepositoryId)))
+          .orderBy(repositories.url),
+        db
+          .select({ receivedAt: githubWebhookDeliveries.receivedAt })
+          .from(githubWebhookDeliveries)
+          .orderBy(desc(githubWebhookDeliveries.receivedAt))
+          .limit(1),
+        this.getInstallationState(),
+      ],
+    )
 
     return {
       ok: true,
       installationConfigured: env.GITHUB_APP_ENABLED,
-      installationState:
-        installationStates[transition?.action as keyof typeof installationStates] ?? 'unknown',
+      installationOperational: this.isInstallationOperational(installationState),
+      installationState,
       lastWebhookAt: lastWebhook?.receivedAt ?? null,
       integratedCount: integrated?.count ?? 0,
       pendingRepositories: pendingRepositories.map(PendingGitHubRepositoryDto.toDto),
     }
   }
 
-  async syncRepositories(): Promise<GitHubRepositorySyncResult[]> {
+  async syncRepositories(): GitHubRepositorySyncOutput {
+    if (!this.isInstallationOperational(await this.getInstallationState())) {
+      return { ok: false, errKey: ErrKeys.resourceInUse }
+    }
+
     const db = this.database.db
     const activeRepository = this.activeRepository()
     // xmin changes with each PostgreSQL row version, even when updatedAt is identical.
@@ -112,7 +97,40 @@ export class GitHubIntegrationService {
       }
     }
 
-    return results
+    return { ok: true, data: results }
+  }
+
+  private async getInstallationState() {
+    const installationId = env.GITHUB_APP_ENABLED && env.GITHUB_APP_INSTALLATION_ID
+    if (!installationId) return 'unknown' as const
+
+    const [transition] = await this.database.db
+      .select({ action: githubWebhookDeliveries.action })
+      .from(githubWebhookDeliveries)
+      .where(
+        and(
+          eq(githubWebhookDeliveries.installationId, BigInt(installationId)),
+          eq(githubWebhookDeliveries.eventName, 'installation'),
+          inArray(githubWebhookDeliveries.action, Object.keys(installationStates)),
+        ),
+      )
+      .orderBy(
+        // For one installation ID creation happens first and deletion is final.
+        desc(sql`${githubWebhookDeliveries.action} = 'deleted'`),
+        sql`${githubWebhookDeliveries.action} = 'created'`,
+        desc(
+          sql`coalesce(${githubWebhookDeliveries.installationUpdatedAt}, ${githubWebhookDeliveries.receivedAt})`,
+        ),
+        desc(githubWebhookDeliveries.receivedAt),
+        desc(githubWebhookDeliveries.id),
+      )
+      .limit(1)
+
+    return installationStates[transition?.action as keyof typeof installationStates] ?? 'unknown'
+  }
+
+  private isInstallationOperational(state: string) {
+    return env.GITHUB_APP_ENABLED && (state === 'active' || state === 'restored')
   }
 
   private activeRepository() {

@@ -30,6 +30,9 @@ export class GetGitHubIntegrationDto {
   @ApiProperty()
   installationConfigured: boolean
 
+  @ApiProperty()
+  installationOperational: boolean
+
   @ApiProperty({ enum: [...Object.values(installationStates), 'unknown'] })
   installationState: GitHubInstallationState
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useGet } from '@/api'
+import { fetcher, useGet } from '@/api'
 import { writer } from '@/api/writer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -26,11 +26,12 @@ const syncStatusLabels = {
 export function GitHubIntegrationPage() {
   const { data: status, error, isLoading, mutate } = useGet('/github/integration')
   const [isSyncing, setIsSyncing] = useState(false)
+  const [syncBlocked, setSyncBlocked] = useState(false)
   const [syncFailed, setSyncFailed] = useState(false)
   const [syncResults, setSyncResults] = useState<GitHubRepositorySyncResult[]>()
 
   async function syncRepositories() {
-    if (!status?.installationConfigured || isSyncing) return
+    if (!status?.installationOperational || syncBlocked || isSyncing) return
 
     setIsSyncing(true)
     setSyncFailed(false)
@@ -40,6 +41,14 @@ export function GitHubIntegrationPage() {
       const result = await writer('POST /github/integration/repositories/sync', { silent: true })
       if (!result.ok) {
         setSyncFailed(true)
+        setSyncBlocked(true)
+        const refreshed = await fetcher<GitHubIntegrationStatus>({
+          url: '/github/integration',
+        }).catch(() => undefined)
+        if (refreshed) {
+          await mutate(refreshed, false)
+          if (refreshed.installationOperational) setSyncBlocked(false)
+        }
         return
       }
 
@@ -56,7 +65,7 @@ export function GitHubIntegrationPage() {
         <h1 className='text-2xl font-semibold'>Integração GitHub</h1>
         <Button
           type='button'
-          disabled={isSyncing || !status?.installationConfigured}
+          disabled={isSyncing || syncBlocked || !status?.installationOperational}
           onClick={syncRepositories}
         >
           {isSyncing ? 'Sincronizando…' : 'Sincronizar repositórios'}
@@ -75,7 +84,7 @@ export function GitHubIntegrationPage() {
                 <div>
                   <dt className='text-muted-foreground'>Instalação</dt>
                   <dd className='mt-1'>
-                    <Badge variant={status.installationConfigured ? 'default' : 'secondary'}>
+                    <Badge variant={status.installationOperational ? 'default' : 'secondary'}>
                       {status.installationConfigured
                         ? installationStateLabels[status.installationState]
                         : 'Não configurada'}

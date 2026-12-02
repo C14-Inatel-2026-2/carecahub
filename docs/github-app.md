@@ -96,6 +96,15 @@ sessão para o GitHub.
 Aplique as migrações com `pnpm db:m` no diretório `api/` antes de publicar a
 nova versão. Mantenha a chave privada e os segredos no ambiente da API.
 
+Como a instalação é criada antes de a API receber a configuração de produção,
+após publicar abra as configurações do App em **Advanced** → **Recent
+deliveries** e reentregue o webhook `installation` com a ação `created`. O
+GitHub mantém entregas para reentrega por três dias e não reenvia falhas
+automaticamente. Se essa entrega já não estiver disponível, reinstale o App,
+atualize `GITHUB_APP_INSTALLATION_ID` com o novo identificador e publique a
+API novamente antes de sincronizar. [Reentregar webhooks de GitHub
+Apps](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks)
+
 ## 4. Validar e sincronizar
 
 1. Entre no CarecaHub como administrador, professor ou monitor. No menu
@@ -104,6 +113,8 @@ nova versão. Mantenha a chave privada e os segredos no ambiente da API.
    instalação configurada, o painel exibe **Ativa**, **Suspensa**, **Removida**
    ou **Restabelecida**. Até lá, exibe **Aguardando confirmação**.
    **Última entrega** indica quando a API recebeu o webhook mais recente.
+   A sincronização em lote só fica disponível nos estados **Ativa** e
+   **Restabelecida**.
 2. Clique em **Sincronizar repositórios**. A operação verifica em lote os
    repositórios ativos dos projetos ativos, inclusive os já integrados, e
    mostra o resultado por repositório. Para **Fora da instalação**, confira a

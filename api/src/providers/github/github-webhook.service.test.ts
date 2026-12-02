@@ -61,10 +61,22 @@ describe('GitHubWebhookService', () => {
         return { rows: repositoryExists ? [['repository-row-id']] : [] }
       }
       if (sql.startsWith('insert into "GitHubWebhookDelivery"')) {
-        expect(sql).toContain('on conflict ("delivery_id") do nothing')
         if (!params) throw new Error('Missing delivery parameters')
-        if (rows.has(params[0])) return { rows: [] }
-        rows.set(params[0], params)
+        const existing = rows.get(params[0])
+        const hasInstallationUpdatedAt =
+          typeof params[7] === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(params[7])
+        const persisted = params.slice(0, hasInstallationUpdatedAt ? 8 : 7)
+        if (existing) {
+          if (
+            sql.includes('on conflict ("delivery_id") do update set') &&
+            existing[5] === 'ignored'
+          ) {
+            rows.set(params[0], persisted)
+            return { rows: [[params[0]]] }
+          }
+          return { rows: [] }
+        }
+        rows.set(params[0], persisted)
         return { rows: [[params[0]]] }
       }
       throw new Error('Unexpected webhook database query')
@@ -190,6 +202,30 @@ describe('GitHubWebhookService', () => {
       expect(rows.size).toBe(1)
     },
   )
+
+  it('promotes a previously ignored installation delivery when GitHub redelivers it', async () => {
+    const { rows, diagnostics } = trackDeliveries()
+    const input = signed(
+      Buffer.from(
+        JSON.stringify({
+          installation: { id: 42, updated_at: '2026-11-29T12:00:00Z' },
+          action: 'created',
+        }),
+      ),
+      'installation',
+    )
+
+    env.GITHUB_APP_INSTALLATION_ID = '99'
+    await expect(service.receive(input)).resolves.toEqual({ duplicate: false, outcome: 'ignored' })
+
+    env.GITHUB_APP_INSTALLATION_ID = '42'
+    await expect(service.receive(input)).resolves.toEqual({
+      duplicate: false,
+      outcome: 'processed',
+    })
+    expect(rows.get(deliveryId)).toContain(42n)
+    expect(diagnostics()).toEqual(['Received GitHub installation webhook'])
+  })
 
   it('fails closed when the webhook secret is absent', async () => {
     env.GITHUB_APP_WEBHOOK_SECRET = undefined

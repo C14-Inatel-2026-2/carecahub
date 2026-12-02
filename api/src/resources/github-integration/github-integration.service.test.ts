@@ -49,6 +49,7 @@ describe('GitHubIntegrationService', () => {
     expect(await service.getStatus()).toEqual({
       ok: true,
       installationConfigured: true,
+      installationOperational: false,
       installationState: 'unknown',
       lastWebhookAt: new Date(receivedAt),
       integratedCount: 2,
@@ -78,7 +79,64 @@ describe('GitHubIntegrationService', () => {
     })
     expect(await new GitHubIntegrationService(database, {} as never).getStatus()).toMatchObject({
       installationState: state,
+      installationOperational: state === 'active' || state === 'restored',
     })
+  })
+
+  it.each(['suspend', 'deleted'] as const)(
+    'refuses a batch sync when the installation is %s',
+    async (action) => {
+      env.GITHUB_APP_ENABLED = true
+      vi.spyOn(Pool.prototype, 'query').mockImplementation(async (input) => {
+        if (queryText(input).includes('installation_id')) return { rows: [[action]] }
+        throw new Error('Repository lookup must not start')
+      })
+      const getInstalledRepositoryStrict = vi.fn()
+      const service = new GitHubIntegrationService(database, {
+        getInstalledRepositoryStrict,
+      } as never)
+
+      await expect(service.syncRepositories()).resolves.toEqual({
+        ok: false,
+        errKey: 'resourceInUseErrKey',
+      })
+      expect(getInstalledRepositoryStrict).not.toHaveBeenCalled()
+    },
+  )
+
+  it('refuses a batch sync until an installation lifecycle delivery confirms it', async () => {
+    env.GITHUB_APP_ENABLED = true
+    const query = vi.spyOn(Pool.prototype, 'query').mockImplementation(async (input) => {
+      if (queryText(input).includes('installation_id')) return { rows: [] }
+      throw new Error('Repository lookup must not start')
+    })
+    const getInstalledRepositoryStrict = vi.fn()
+    const service = new GitHubIntegrationService(database, {
+      getInstalledRepositoryStrict,
+    } as never)
+
+    await expect(service.syncRepositories()).resolves.toEqual({
+      ok: false,
+      errKey: 'resourceInUseErrKey',
+    })
+    expect(getInstalledRepositoryStrict).not.toHaveBeenCalled()
+    expect(query).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a batch sync when the GitHub App is disabled without querying GitHub', async () => {
+    env.GITHUB_APP_ENABLED = false
+    const query = vi.spyOn(Pool.prototype, 'query')
+    const getInstalledRepositoryStrict = vi.fn()
+    const service = new GitHubIntegrationService(database, {
+      getInstalledRepositoryStrict,
+    } as never)
+
+    await expect(service.syncRepositories()).resolves.toEqual({
+      ok: false,
+      errKey: 'resourceInUseErrKey',
+    })
+    expect(query).not.toHaveBeenCalled()
+    expect(getInstalledRepositoryStrict).not.toHaveBeenCalled()
   })
 
   it('returns safe display URLs for pending repositories with legacy URL values', async () => {
@@ -106,6 +164,7 @@ describe('GitHubIntegrationService', () => {
   })
 
   it('continues after a lookup failure, clears mappings outside the installation and can be repeated', async () => {
+    env.GITHUB_APP_ENABLED = true
     const failing = { id: 'failing-repo', url: 'https://github.com/acme/failing' }
     const installed = { id: 'installed-repo', url: 'https://github.com/acme/installed' }
     const outside = {
@@ -114,6 +173,7 @@ describe('GitHubIntegrationService', () => {
     }
     const query = vi.spyOn(Pool.prototype, 'query').mockImplementation(async (input, params) => {
       const sql = queryText(input)
+      if (sql.includes('installation_id')) return { rows: [['created']] }
       if (sql.startsWith('select')) {
         return {
           rows: [
@@ -144,8 +204,8 @@ describe('GitHubIntegrationService', () => {
       },
     ]
 
-    expect(await service.syncRepositories()).toEqual(expected)
-    expect(await service.syncRepositories()).toEqual(expected)
+    expect(await service.syncRepositories()).toEqual({ ok: true, data: expected })
+    expect(await service.syncRepositories()).toEqual({ ok: true, data: expected })
     const updates = query.mock.calls.filter(([input]) => queryText(input).startsWith('update'))
     expect(updates.map(([, params]) => params)).toEqual([
       [9007199254740999n, expect.any(String), installed.id, installed.url, '41'],
@@ -161,12 +221,14 @@ describe('GitHubIntegrationService', () => {
   })
 
   it('keeps the first committed mapping when an overlapping sync finishes with a stale result', async () => {
+    env.GITHUB_APP_ENABLED = true
     const repositoryId = 'overlapping-repo'
     const url = 'https://github.com/acme/overlapping'
     let revision = '41'
     let githubRepositoryId = null as bigint | null
     const query = vi.spyOn(Pool.prototype, 'query').mockImplementation(async (input, params) => {
       const sql = queryText(input)
+      if (sql.includes('installation_id')) return { rows: [['created']] }
       if (sql.startsWith('select')) return { rows: [[repositoryId, url, revision]] }
       if (sql.includes('xmin::text') && params?.[4] !== revision) return { rows: [] }
       githubRepositoryId = params?.[0]
@@ -194,28 +256,41 @@ describe('GitHubIntegrationService', () => {
 
     const olderSync = service.syncRepositories()
     await olderLookupStarted
-    expect(await service.syncRepositories()).toEqual([{ repositoryId, url, status: 'integrated' }])
+    expect(await service.syncRepositories()).toEqual({
+      ok: true,
+      data: [{ repositoryId, url, status: 'integrated' }],
+    })
     finishOlderLookup({ id: '111' })
 
-    expect(await olderSync).toEqual([{ repositoryId, url, status: 'error' }])
+    expect(await olderSync).toEqual({
+      ok: true,
+      data: [{ repositoryId, url, status: 'error' }],
+    })
     expect(githubRepositoryId).toBe(222n)
     const updates = query.mock.calls.filter(([input]) => queryText(input).startsWith('update'))
     expect(updates.map(([, params]) => params?.[4])).toEqual(['41', '41'])
   })
 
   it('reports an error if a repository is removed or its URL changes during reconciliation', async () => {
-    vi.spyOn(Pool.prototype, 'query')
-      .mockImplementationOnce(async () => ({
-        rows: [['racing-repo', 'https://github.com/acme/racing', '41']],
-      }))
-      .mockImplementationOnce(async () => ({ rows: [] }))
+    env.GITHUB_APP_ENABLED = true
+    vi.spyOn(Pool.prototype, 'query').mockImplementation(async (input) => {
+      const sql = queryText(input)
+      if (sql.includes('installation_id')) return { rows: [['created']] }
+      if (sql.startsWith('select')) {
+        return { rows: [['racing-repo', 'https://github.com/acme/racing', '41']] }
+      }
+      return { rows: [] }
+    })
     const getInstalledRepositoryStrict = vi.fn().mockResolvedValue({ id: '123' })
     const service = new GitHubIntegrationService(database, {
       getInstalledRepositoryStrict,
     } as never)
 
-    expect(await service.syncRepositories()).toEqual([
-      { repositoryId: 'racing-repo', url: 'https://github.com/acme/racing', status: 'error' },
-    ])
+    expect(await service.syncRepositories()).toEqual({
+      ok: true,
+      data: [
+        { repositoryId: 'racing-repo', url: 'https://github.com/acme/racing', status: 'error' },
+      ],
+    })
   })
 })

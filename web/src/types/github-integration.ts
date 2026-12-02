@@ -1,6 +1,7 @@
 export type GitHubIntegrationStatus = {
   ok: true
   installationConfigured: boolean
+  installationOperational: boolean
   installationState: 'unknown' | 'active' | 'suspended' | 'removed' | 'restored'
   lastWebhookAt: string | null
   integratedCount: number

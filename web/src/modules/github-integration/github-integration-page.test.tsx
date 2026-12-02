@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { SWRConfig } from 'swr'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,7 @@ const lastWebhookAt = '2026-11-26T17:30:00.000Z'
 const status = {
   ok: true,
   installationConfigured: true,
+  installationOperational: true,
   installationState: 'active',
   lastWebhookAt,
   integratedCount: 3,
@@ -31,9 +32,11 @@ function openIntegration(
   options: {
     initialStatus?: Omit<typeof status, 'lastWebhookAt'> & { lastWebhookAt: string | null }
     syncResponse?: Promise<Response>
+    statusAfterSync?: typeof status | 'failed'
   } = {}
 ) {
   let synced = false
+  let syncAttempted = false
   const requests = vi.fn(async (input: string, init?: RequestInit) => {
     const { pathname } = new URL(input)
     if (pathname === '/auth/me') {
@@ -48,10 +51,15 @@ function openIntegration(
     }
     if (pathname === syncPath && init?.method === 'POST' && options.syncResponse) {
       const response = await options.syncResponse
+      syncAttempted = true
       synced = response.ok
       return response
     }
     if (pathname === statusPath) {
+      if (syncAttempted && options.statusAfterSync === 'failed') {
+        return Response.json({ ok: false }, { status: 500 })
+      }
+      if (syncAttempted && options.statusAfterSync) return Response.json(options.statusAfterSync)
       return Response.json(
         synced
           ? { ...status, integratedCount: 4, pendingRepositories: [status.pendingRepositories[1]] }
@@ -128,11 +136,55 @@ describe('Integração GitHub', () => {
     expect(await screen.findByText(label)).toBeTruthy()
   })
 
+  it.each(['active', 'restored'] as const)(
+    'allows synchronization while the installation is %s',
+    async (installationState) => {
+      openIntegration('admin', {
+        initialStatus: { ...status, installationState, installationOperational: true },
+      })
+
+      await screen.findByText(installationState === 'active' ? 'Ativa' : 'Restabelecida')
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Sincronizar repositórios' }).disabled
+      ).toBe(false)
+    }
+  )
+
+  it.each(['suspended', 'removed', 'unknown'] as const)(
+    'does not start synchronization while the installation is %s',
+    async (installationState) => {
+      const { requests } = openIntegration('admin', {
+        initialStatus: {
+          ...status,
+          installationState,
+          installationOperational: false,
+        },
+      })
+      await screen.findByText(
+        installationState === 'suspended'
+          ? 'Suspensa'
+          : installationState === 'removed'
+            ? 'Removida'
+            : 'Aguardando confirmação'
+      )
+      const button = screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Sincronizar repositórios',
+      })
+
+      expect(button.disabled).toBe(true)
+      fireEvent.click(button)
+      expect(requests.mock.calls.some(([input]) => new URL(input).pathname === syncPath)).toBe(
+        false
+      )
+    }
+  )
+
   it('shows an unconfigured installation with no deliveries or pending repositories', async () => {
     openIntegration('teacher', {
       initialStatus: {
         ...status,
         installationConfigured: false,
+        installationOperational: false,
         lastWebhookAt: null,
         integratedCount: 0,
         pendingRepositories: [],
@@ -205,8 +257,42 @@ describe('Integração GitHub', () => {
     })
     fireEvent.click(button)
 
-    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(await screen.findByText('Não foi possível sincronizar os repositórios.')).toBeTruthy()
     expect(button.disabled).toBe(false)
+  })
+
+  it('refreshes and blocks another batch when the installation becomes suspended', async () => {
+    openIntegration('admin', {
+      syncResponse: Promise.resolve(Response.json({ ok: false }, { status: 400 })),
+      statusAfterSync: {
+        ...status,
+        installationState: 'suspended',
+        installationOperational: false,
+      },
+    })
+    const button = await screen.findByRole<HTMLButtonElement>('button', {
+      name: 'Sincronizar repositórios',
+    })
+    fireEvent.click(button)
+
+    expect(await screen.findByText('Suspensa')).toBeTruthy()
+    expect(button.disabled).toBe(true)
+  })
+
+  it('keeps another batch blocked if revalidation fails after an unavailable installation', async () => {
+    openIntegration('admin', {
+      syncResponse: Promise.resolve(
+        Response.json({ errKey: 'resourceInUseErrKey' }, { status: 400 })
+      ),
+      statusAfterSync: 'failed',
+    })
+    const button = await screen.findByRole<HTMLButtonElement>('button', {
+      name: 'Sincronizar repositórios',
+    })
+    fireEvent.click(button)
+
+    expect(await screen.findByText('Não foi possível sincronizar os repositórios.')).toBeTruthy()
+    await waitFor(() => expect(button.disabled).toBe(true))
   })
 
   it('redirects students to the home page without a navigation entry or integration request', async () => {

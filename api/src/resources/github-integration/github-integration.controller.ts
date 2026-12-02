@@ -17,7 +17,7 @@ export class GitHubIntegrationController {
   @Post('repositories/sync')
   @HttpCode(HttpStatus.OK)
   @Roles(['admin', 'teacher', 'mentor'])
-  async syncRepositories(): GitHubRepositorySyncOutput {
-    return { ok: true, data: await this.integrationService.syncRepositories() }
+  syncRepositories(): GitHubRepositorySyncOutput {
+    return this.integrationService.syncRepositories()
   }
 }

@@ -85,22 +85,33 @@ export class GitHubWebhookService {
       action !== null &&
       Object.hasOwn(installationStates, action)
     const outcome = lifecycleEvent ? 'processed' : 'ignored'
-    const [delivery] = await this.database.db
-      .insert(githubWebhookDeliveries)
-      .values({
-        deliveryId,
-        eventName,
-        action,
-        githubRepositoryId,
-        processedAt: new Date(),
-        outcome,
-        installationId: lifecycleEvent ? installationId : undefined,
-        installationUpdatedAt: lifecycleEvent
-          ? installationUpdateTime(payload.installation)
-          : undefined,
-      })
-      .onConflictDoNothing({ target: githubWebhookDeliveries.deliveryId })
-      .returning({ deliveryId: githubWebhookDeliveries.deliveryId })
+    const deliveryValues = {
+      deliveryId,
+      eventName,
+      action,
+      githubRepositoryId,
+      processedAt: new Date(),
+      outcome,
+      installationId: lifecycleEvent ? installationId : undefined,
+      installationUpdatedAt: lifecycleEvent
+        ? installationUpdateTime(payload.installation)
+        : undefined,
+    }
+    const insert = this.database.db.insert(githubWebhookDeliveries).values(deliveryValues)
+    const [delivery] = lifecycleEvent
+      ? await insert
+          .onConflictDoUpdate({
+            target: githubWebhookDeliveries.deliveryId,
+            set: deliveryValues,
+            setWhere: and(
+              eq(githubWebhookDeliveries.outcome, 'ignored'),
+              eq(githubWebhookDeliveries.eventName, 'installation'),
+            ),
+          })
+          .returning({ deliveryId: githubWebhookDeliveries.deliveryId })
+      : await insert
+          .onConflictDoNothing({ target: githubWebhookDeliveries.deliveryId })
+          .returning({ deliveryId: githubWebhookDeliveries.deliveryId })
 
     if (!delivery) return { duplicate: true, outcome: 'ignored' }
     if (shouldDispatch) this.dispatch(eventName)
