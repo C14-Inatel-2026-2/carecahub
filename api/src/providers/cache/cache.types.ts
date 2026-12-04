@@ -1,40 +1,40 @@
-import { AuthTokens } from '@/resources/auth/dtos/tokens.dto'
+import { AuthTokens } from "@/resources/auth/dtos/tokens.dto";
 
-export const CACHE_INSTANCE = 'CACHE_INSTANCE'
+export const CACHE_INSTANCE = "CACHE_INSTANCE";
 
 export enum CacheKey {
-  healthCheck = 'healthCheck',
+  healthCheck = "healthCheck",
   // Auth
-  userTokens = 'userTokens',
-  twoFactorAuth = 'twoFactorAuth',
-  registrationVerification = 'registrationVerification',
-  recoverPasswordToken = 'recoverPasswordToken',
+  userTokens = "userTokens",
+  twoFactorAuth = "twoFactorAuth",
+  registrationVerification = "registrationVerification",
+  recoverPasswordToken = "recoverPasswordToken",
 
   // Mail
-  mailMessagesCount = 'mailMessagesCount',
+  mailMessagesCount = "mailMessagesCount",
 
   // Bucket
-  signedUrl = 'signedUrl',
+  signedUrl = "signedUrl",
 }
 
 export type CachePayloads = {
-  [CacheKey.healthCheck]: string
-  [CacheKey.userTokens]: AuthTokens[]
-  [CacheKey.twoFactorAuth]: AuthTokens & { email: string; code: string }
+  [CacheKey.healthCheck]: string;
+  [CacheKey.userTokens]: AuthTokens[];
+  [CacheKey.twoFactorAuth]: AuthTokens & { email: string; code: string };
   [CacheKey.registrationVerification]: {
-    name: string
-    email: string
-    registration: number
-    classroomId: string
-    passwordHash: string
-    codeHash: string
-    attempts: number
-  }
-  [CacheKey.recoverPasswordToken]: string
+    name: string;
+    email: string;
+    registration: number;
+    classroomId: string;
+    passwordHash: string;
+    codeHash: string;
+    attempts: number;
+  };
+  [CacheKey.recoverPasswordToken]: string;
   [CacheKey.mailMessagesCount]: {
-    count: number
-    lastMessages: { date: Date }[]
-    lastMessageDate: Date
-  }
-  [CacheKey.signedUrl]: string
-}
+    count: number;
+    lastMessages: { date: Date }[];
+    lastMessageDate: Date;
+  };
+  [CacheKey.signedUrl]: string;
+};
