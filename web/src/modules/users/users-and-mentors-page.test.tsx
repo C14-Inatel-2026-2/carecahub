@@ -84,7 +84,7 @@ describe('users and mentors tables', () => {
     expect(
       formatClassroomFilterLabel('classroom-a', [
         { id: 'classroom-a', name: 'Turma A', semester: '2026.2' },
-      ]),
+      ])
     ).toBe('Turma A · 2026.2')
   })
 })

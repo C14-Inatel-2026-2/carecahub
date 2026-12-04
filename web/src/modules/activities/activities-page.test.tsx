@@ -57,7 +57,7 @@ function renderPage(user: LoggedUser, activities: Activity[]) {
       <MemoryRouter>
         <ActivitiesPage />
       </MemoryRouter>
-    </SWRConfig>,
+    </SWRConfig>
   )
 }
 
@@ -93,15 +93,16 @@ describe('ActivitiesPage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Entregues' }))
 
-    expect(screen.getByRole('tab', { name: 'Entregues' }).getAttribute('data-active')).not.toBeNull()
+    expect(
+      screen.getByRole('tab', { name: 'Entregues' }).getAttribute('data-active')
+    ).not.toBeNull()
     expect(screen.getByText('Relatório entregue')).toBeTruthy()
   })
 
   it('groups staff activities by delivery date', () => {
-    renderPage(
-      { ...student, id: 'teacher-1', role: 'teacher' },
-      [activity({ title: 'Atividade da turma' })],
-    )
+    renderPage({ ...student, id: 'teacher-1', role: 'teacher' }, [
+      activity({ title: 'Atividade da turma' }),
+    ])
 
     expect(screen.getByText('Atividade da turma')).toBeTruthy()
     expect(screen.getByText('25 de novembro de 2026')).toBeTruthy()

@@ -13,9 +13,13 @@ async function fetchUserAnalytics(url: string): Promise<UserAnalyticsResponse> {
 }
 
 export function useUserAnalytics(enabled: boolean, classroomId?: string) {
-  const response = useSWR<UserAnalyticsResponse>(getUserAnalyticsKey(enabled, classroomId), fetchUserAnalytics, {
-    fallbackData: enabled && isMockAPIEnabled ? mockUserAnalytics : undefined,
-  })
+  const response = useSWR<UserAnalyticsResponse>(
+    getUserAnalyticsKey(enabled, classroomId),
+    fetchUserAnalytics,
+    {
+      fallbackData: enabled && isMockAPIEnabled ? mockUserAnalytics : undefined,
+    }
+  )
 
   return {
     data: response.data,

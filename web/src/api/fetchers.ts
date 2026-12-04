@@ -30,7 +30,14 @@ export function buildQueryString(
     new URLSearchParams(
       Object.entries(params)
         .filter(([_, value]) => value !== undefined && value !== null)
-        .map(([key, value]) => [key, value instanceof Date ? value.toISOString() : Array.isArray(value) ? value.join(',') : String(value)])
+        .map(([key, value]) => [
+          key,
+          value instanceof Date
+            ? value.toISOString()
+            : Array.isArray(value)
+              ? value.join(',')
+              : String(value),
+        ])
     ).toString()
   )
 }

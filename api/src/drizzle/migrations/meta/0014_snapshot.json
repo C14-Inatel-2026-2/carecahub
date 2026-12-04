@@ -100,12 +100,8 @@
           "name": "Activity_created_by_id_User_id_fk",
           "tableFrom": "Activity",
           "tableTo": "User",
-          "columnsFrom": [
-            "created_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -175,12 +171,8 @@
           "name": "ActivityAttachment_activity_id_Activity_id_fk",
           "tableFrom": "ActivityAttachment",
           "tableTo": "Activity",
-          "columnsFrom": [
-            "activity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["activity_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -188,12 +180,8 @@
           "name": "ActivityAttachment_file_id_BucketFile_id_fk",
           "tableFrom": "ActivityAttachment",
           "tableTo": "BucketFile",
-          "columnsFrom": [
-            "file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["file_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -254,12 +242,8 @@
           "name": "ActivityEvaluation_submission_id_ActivitySubmission_id_fk",
           "tableFrom": "ActivityEvaluation",
           "tableTo": "ActivitySubmission",
-          "columnsFrom": [
-            "submission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["submission_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -267,12 +251,8 @@
           "name": "ActivityEvaluation_evaluated_by_id_User_id_fk",
           "tableFrom": "ActivityEvaluation",
           "tableTo": "User",
-          "columnsFrom": [
-            "evaluated_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["evaluated_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -282,9 +262,7 @@
         "ActivityEvaluation_submission_id_unique": {
           "name": "ActivityEvaluation_submission_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "submission_id"
-          ]
+          "columns": ["submission_id"]
         }
       },
       "policies": {},
@@ -355,12 +333,8 @@
           "name": "ActivityGroup_activity_id_Activity_id_fk",
           "tableFrom": "ActivityGroup",
           "tableTo": "Activity",
-          "columnsFrom": [
-            "activity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["activity_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -368,12 +342,8 @@
           "name": "ActivityGroup_group_id_Group_id_fk",
           "tableFrom": "ActivityGroup",
           "tableTo": "Group",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -443,12 +413,8 @@
           "name": "ActivitySubmissionFile_submission_id_ActivitySubmission_id_fk",
           "tableFrom": "ActivitySubmissionFile",
           "tableTo": "ActivitySubmission",
-          "columnsFrom": [
-            "submission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["submission_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -456,12 +422,8 @@
           "name": "ActivitySubmissionFile_file_id_BucketFile_id_fk",
           "tableFrom": "ActivitySubmissionFile",
           "tableTo": "BucketFile",
-          "columnsFrom": [
-            "file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["file_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -537,12 +499,8 @@
           "name": "ActivitySubmissionLink_submission_id_ActivitySubmission_id_fk",
           "tableFrom": "ActivitySubmissionLink",
           "tableTo": "ActivitySubmission",
-          "columnsFrom": [
-            "submission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["submission_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -550,12 +508,8 @@
           "name": "ActivitySubmissionLink_repository_id_Repository_id_fk",
           "tableFrom": "ActivitySubmissionLink",
           "tableTo": "Repository",
-          "columnsFrom": [
-            "repository_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["repository_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -692,12 +646,8 @@
           "name": "ActivitySubmission_activity_id_Activity_id_fk",
           "tableFrom": "ActivitySubmission",
           "tableTo": "Activity",
-          "columnsFrom": [
-            "activity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["activity_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -705,12 +655,8 @@
           "name": "ActivitySubmission_group_id_Group_id_fk",
           "tableFrom": "ActivitySubmission",
           "tableTo": "Group",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -718,12 +664,8 @@
           "name": "ActivitySubmission_submitted_by_id_User_id_fk",
           "tableFrom": "ActivitySubmission",
           "tableTo": "User",
-          "columnsFrom": [
-            "submitted_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["submitted_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -799,12 +741,8 @@
           "name": "ActivityView_activity_id_Activity_id_fk",
           "tableFrom": "ActivityView",
           "tableTo": "Activity",
-          "columnsFrom": [
-            "activity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["activity_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -812,12 +750,8 @@
           "name": "ActivityView_group_id_Group_id_fk",
           "tableFrom": "ActivityView",
           "tableTo": "Group",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -825,12 +759,8 @@
           "name": "ActivityView_user_id_User_id_fk",
           "tableFrom": "ActivityView",
           "tableTo": "User",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -923,12 +853,8 @@
           "name": "BucketFile_uploaded_by_id_User_id_fk",
           "tableFrom": "BucketFile",
           "tableTo": "User",
-          "columnsFrom": [
-            "uploaded_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["uploaded_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -938,9 +864,7 @@
         "BucketFile_key_unique": {
           "name": "BucketFile_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"]
         }
       },
       "policies": {},
@@ -1040,12 +964,8 @@
           "name": "GroupInvite_group_id_Group_id_fk",
           "tableFrom": "GroupInvite",
           "tableTo": "Group",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1053,12 +973,8 @@
           "name": "GroupInvite_inviter_id_User_id_fk",
           "tableFrom": "GroupInvite",
           "tableTo": "User",
-          "columnsFrom": [
-            "inviter_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["inviter_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1066,12 +982,8 @@
           "name": "GroupInvite_invitee_id_User_id_fk",
           "tableFrom": "GroupInvite",
           "tableTo": "User",
-          "columnsFrom": [
-            "invitee_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invitee_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1132,12 +1044,8 @@
           "name": "Group_leader_id_User_id_fk",
           "tableFrom": "Group",
           "tableTo": "User",
-          "columnsFrom": [
-            "leader_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["leader_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1282,12 +1190,8 @@
           "name": "Notification_user_id_User_id_fk",
           "tableFrom": "Notification",
           "tableTo": "User",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1295,12 +1199,8 @@
           "name": "Notification_group_invite_id_GroupInvite_id_fk",
           "tableFrom": "Notification",
           "tableTo": "GroupInvite",
-          "columnsFrom": [
-            "group_invite_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_invite_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1308,12 +1208,8 @@
           "name": "Notification_activity_id_Activity_id_fk",
           "tableFrom": "Notification",
           "tableTo": "Activity",
-          "columnsFrom": [
-            "activity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["activity_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1321,12 +1217,8 @@
           "name": "Notification_submission_id_ActivitySubmission_id_fk",
           "tableFrom": "Notification",
           "tableTo": "ActivitySubmission",
-          "columnsFrom": [
-            "submission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["submission_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1334,12 +1226,8 @@
           "name": "Notification_actor_id_User_id_fk",
           "tableFrom": "Notification",
           "tableTo": "User",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1347,12 +1235,8 @@
           "name": "Notification_group_id_Group_id_fk",
           "tableFrom": "Notification",
           "tableTo": "Group",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1362,9 +1246,7 @@
         "Notification_group_invite_id_unique": {
           "name": "Notification_group_invite_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "group_invite_id"
-          ]
+          "columns": ["group_invite_id"]
         }
       },
       "policies": {},
@@ -1512,12 +1394,8 @@
           "name": "Project_group_id_Group_id_fk",
           "tableFrom": "Project",
           "tableTo": "Group",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1527,9 +1405,7 @@
         "Project_project_name_unique": {
           "name": "Project_project_name_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "project_name"
-          ]
+          "columns": ["project_name"]
         }
       },
       "policies": {},
@@ -1592,12 +1468,8 @@
           "name": "Repository_owner_User_id_fk",
           "tableFrom": "Repository",
           "tableTo": "User",
-          "columnsFrom": [
-            "owner"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1605,12 +1477,8 @@
           "name": "Repository_project_Project_id_fk",
           "tableFrom": "Repository",
           "tableTo": "Project",
-          "columnsFrom": [
-            "project"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1620,9 +1488,7 @@
         "Repository_url_unique": {
           "name": "Repository_url_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "url"
-          ]
+          "columns": ["url"]
         }
       },
       "policies": {},
@@ -1674,9 +1540,7 @@
         "SystemParam_key_unique": {
           "name": "SystemParam_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"]
         }
       },
       "policies": {},
@@ -1786,12 +1650,8 @@
           "name": "User_group_id_Group_id_fk",
           "tableFrom": "User",
           "tableTo": "Group",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1801,23 +1661,17 @@
         "User_registration_unique": {
           "name": "User_registration_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "registration"
-          ]
+          "columns": ["registration"]
         },
         "User_github_name_unique": {
           "name": "User_github_name_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "github_name"
-          ]
+          "columns": ["github_name"]
         },
         "User_email_unique": {
           "name": "User_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -1829,21 +1683,12 @@
     "public.activity_submission_type": {
       "name": "activity_submission_type",
       "schema": "public",
-      "values": [
-        "links",
-        "files",
-        "both"
-      ]
+      "values": ["links", "files", "both"]
     },
     "public.group_invite_status": {
       "name": "group_invite_status",
       "schema": "public",
-      "values": [
-        "pending",
-        "accepted",
-        "rejected",
-        "cancelled"
-      ]
+      "values": ["pending", "accepted", "rejected", "cancelled"]
     },
     "public.notification_type": {
       "name": "notification_type",
@@ -1861,29 +1706,17 @@
     "public.repository_type": {
       "name": "repository_type",
       "schema": "public",
-      "values": [
-        "monorepo",
-        "multirepo"
-      ]
+      "values": ["monorepo", "multirepo"]
     },
     "public.user_role": {
       "name": "user_role",
       "schema": "public",
-      "values": [
-        "admin",
-        "teacher",
-        "mentor",
-        "student"
-      ]
+      "values": ["admin", "teacher", "mentor", "student"]
     },
     "public.user_status": {
       "name": "user_status",
       "schema": "public",
-      "values": [
-        "active",
-        "inactive",
-        "deleted"
-      ]
+      "values": ["active", "inactive", "deleted"]
     }
   },
   "schemas": {},

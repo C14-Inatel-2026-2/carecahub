@@ -21,7 +21,7 @@ describe('ClassroomCard', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter>
         <ClassroomCard classroom={classroom} />
-      </MemoryRouter>,
+      </MemoryRouter>
     )
 
     expect(html).toContain('Turma A · 2026.2')

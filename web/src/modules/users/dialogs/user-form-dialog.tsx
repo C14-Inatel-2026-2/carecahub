@@ -21,8 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type { User, UserRole } from '@/types/user'
 import type { ClassroomOption } from '@/types/classroom'
+import type { User, UserRole } from '@/types/user'
 import {
   academicFieldsByRole,
   createUserSchema,
@@ -37,7 +37,10 @@ import {
 type UserFormInput = z.input<typeof userFormSchema>
 export type UserFormValues = z.output<typeof userFormSchema>
 
-function formatClassroomLabel(classroomId: string | null | undefined, classrooms: ClassroomOption[]) {
+function formatClassroomLabel(
+  classroomId: string | null | undefined,
+  classrooms: ClassroomOption[]
+) {
   const classroom = classrooms.find(({ id }) => id === classroomId)
   return classroom ? `${classroom.name} · ${classroom.semester}` : 'Selecione uma turma'
 }
@@ -163,10 +166,20 @@ export function UserFormDialog({
                   name='classroomId'
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FormFieldLabel name='classroomId' htmlFor='user-classroom'>Turma</FormFieldLabel>
+                      <FormFieldLabel name='classroomId' htmlFor='user-classroom'>
+                        Turma
+                      </FormFieldLabel>
                       <Select value={field.value ?? ''} onValueChange={field.onChange}>
-                        <SelectTrigger id='user-classroom' ref={field.ref} onBlur={field.onBlur} className='w-full' aria-invalid={fieldState.invalid}>
-                          <SelectValue>{(value) => formatClassroomLabel(value, classrooms)}</SelectValue>
+                        <SelectTrigger
+                          id='user-classroom'
+                          ref={field.ref}
+                          onBlur={field.onBlur}
+                          className='w-full'
+                          aria-invalid={fieldState.invalid}
+                        >
+                          <SelectValue>
+                            {(value) => formatClassroomLabel(value, classrooms)}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           {classrooms.map((classroom) => (
@@ -190,7 +203,7 @@ export function UserFormDialog({
                 {!form.formState.isSubmitting
                   ? user
                     ? submitLabel
-                    : submitLabel ?? `Criar ${formatUserRole(selectedRole)}`
+                    : (submitLabel ?? `Criar ${formatUserRole(selectedRole)}`)
                   : user
                     ? 'Salvando...'
                     : 'Criando...'}

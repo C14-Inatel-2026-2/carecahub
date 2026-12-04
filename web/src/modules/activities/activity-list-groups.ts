@@ -55,7 +55,9 @@ export function getStudentActivitySections(
   now = new Date()
 ): StudentActivitySections {
   return {
-    todo: getActivitiesByDueDate(activities.filter((activity) => getSection(activity, now) === 'todo')),
+    todo: getActivitiesByDueDate(
+      activities.filter((activity) => getSection(activity, now) === 'todo')
+    ),
     overdue: getActivitiesByDueDate(
       activities.filter((activity) => getSection(activity, now) === 'overdue')
     ),

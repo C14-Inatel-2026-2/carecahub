@@ -25,7 +25,11 @@ export function CreateUserDialog({
       </DialogTrigger>
       <UserFormDialog
         title={createsStudentOnly ? 'Novo aluno' : 'Criar usuário'}
-        description={createsStudentOnly ? 'Adicione um aluno com turma, matrícula, e-mail e senha.' : 'Adicione uma conta com matrícula, e-mail e senha.'}
+        description={
+          createsStudentOnly
+            ? 'Adicione um aluno com turma, matrícula, e-mail e senha.'
+            : 'Adicione uma conta com matrícula, e-mail e senha.'
+        }
         submitLabel={createsStudentOnly ? 'Criar aluno' : undefined}
         requesterRole={requesterRole}
         onSubmit={async (values) => {

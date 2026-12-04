@@ -2,8 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import {
-  RegisterPage,
   formatSelectedClassroom,
+  RegisterPage,
   registrationConfirmationSchema,
 } from './register-page'
 
@@ -34,7 +34,7 @@ describe('RegisterPage', () => {
     expect(
       formatSelectedClassroom('classroom-uuid', [
         { id: 'classroom-uuid', name: 'Turma A', semester: '2026.2' },
-      ]),
+      ])
     ).toBe('Turma A · 2026.2')
   })
 })

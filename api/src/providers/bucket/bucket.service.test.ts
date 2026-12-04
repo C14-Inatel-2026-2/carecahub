@@ -81,7 +81,8 @@ describe('BucketService', () => {
 
     sendToS3 = vi.fn(async () => ({}))
 
-    service['s3'].send = sendToS3 as unknown as S3Client['send']
+    const serviceWithS3 = service as unknown as { s3: S3Client }
+    serviceWithS3.s3.send = sendToS3 as unknown as S3Client['send']
   })
 
   describe('S3 upload', () => {
