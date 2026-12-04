@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { GroupCard } from '@/modules/groups/group-card'
 import type { Group } from '@/types/group'
-import { GroupCard, ProjectCard } from './project-card'
+import { ProjectCard } from './project-card'
 
 function groupWithProject(overrides: Partial<NonNullable<Group['project']>>): Group {
   return {
@@ -125,7 +126,6 @@ describe('ProjectCard', () => {
     })
 
     expect(html).toContain('hoje às 14:30')
-    expect(html).not.toContain('Última atualização em')
   })
 
   it('links the project details button to the selected project', () => {

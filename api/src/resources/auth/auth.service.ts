@@ -307,7 +307,10 @@ export class AuthService implements IAuthService {
       await this.cache.set({
         key: CacheKey.registrationVerification,
         scope: input.verificationId,
-        value: { ...pendingRegistration, attempts: pendingRegistration.attempts + 1 },
+        value: {
+          ...pendingRegistration,
+          attempts: pendingRegistration.attempts + 1,
+        },
         ttl: REGISTRATION_CODE_TTL,
       })
       return { ok: false, errKey: ErrKeys.invalidCredentials }
@@ -338,7 +341,10 @@ export class AuthService implements IAuthService {
       })
       .returning(publicColumns)
 
-    await this.cache.delete({ key: CacheKey.registrationVerification, scope: input.verificationId })
+    await this.cache.delete({
+      key: CacheKey.registrationVerification,
+      scope: input.verificationId,
+    })
 
     const { accessToken, refreshToken } = await this.prepareNewTokens(user.id, {
       userId: user.id,
@@ -372,7 +378,11 @@ export class AuthService implements IAuthService {
     await this.cache.set({
       key: CacheKey.registrationVerification,
       scope: input.verificationId,
-      value: { ...pendingRegistration, codeHash: this.hashVerificationCode(code), attempts: 0 },
+      value: {
+        ...pendingRegistration,
+        codeHash: this.hashVerificationCode(code),
+        attempts: 0,
+      },
       ttl: REGISTRATION_CODE_TTL,
     })
     await this.mailService.sendRegistrationVerificationCode({

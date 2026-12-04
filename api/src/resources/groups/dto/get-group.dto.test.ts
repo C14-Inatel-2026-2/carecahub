@@ -6,6 +6,7 @@ const group = {
   id: 'group-id',
   friendlyId: 'Grupo 1',
   leaderId: 'leader-id',
+  classroomId: 'classroom-id',
   createdAt: new Date('2026-01-01T00:00:00Z'),
   updatedAt: new Date('2026-01-02T00:00:00Z'),
   deletedAt: null,
@@ -18,6 +19,7 @@ describe('GetGroupDto', () => {
     assert.deepEqual(result.tags, ['space_available', 'no_project'])
     assert.deepEqual(result.members, [])
     assert.equal(result.project, null)
+    assert.equal(result.classroomId, 'classroom-id')
   })
 
   it('marks a group with six members as full', () => {

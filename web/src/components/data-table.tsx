@@ -35,6 +35,7 @@ type PaginationProps = {
   totalCount: number
   params: PaginateParams
   setParams: React.Dispatch<React.SetStateAction<PaginateParams>>
+  fitToContainer?: boolean
 }
 
 export type DataTableProps<T> = {
@@ -217,7 +218,7 @@ export function DataTable<T extends object>({
 
   if (displayData.length === 0) {
     return (
-      <div className='flex flex-col items-center justify-center py-12'>
+      <div className='flex flex-col items-center justify-center py-12 mx-auto'>
         {emptyStateIcon}
         <h3 className='mt-4 text-lg font-medium'>{emptyStateTitle}</h3>
         <p className='mt-1 text-center text-sm text-muted-foreground'>
@@ -240,8 +241,14 @@ export function DataTable<T extends object>({
   const pageSize = pagination?.params.take || 10
 
   return (
-    <div className={cn('overflow-hidden rounded-lg border bg-card/60 shadow-xs', className)}>
-      <div className='overflow-x-auto'>
+    <div
+      className={cn(
+        'overflow-hidden rounded-lg border bg-card/60 shadow-xs',
+        pagination?.fitToContainer && 'flex min-h-0 flex-col',
+        className
+      )}
+    >
+      <div className={cn('overflow-x-auto', pagination?.fitToContainer && 'min-h-0 flex-1')}>
         <Table>
           <TableHeader className='bg-muted/30'>
             <TableRow>
@@ -326,22 +333,26 @@ export function DataTable<T extends object>({
       {pagination && pagination.totalCount > pageSize && (
         <div className='flex items-center justify-between border-t p-4'>
           <div className='flex items-center space-x-2 text-sm text-muted-foreground'>
-            <div className='hidden sm:block'>Itens por página</div>
-            <Select
-              value={pageSize.toString()}
-              onValueChange={(value) => handlePageSizeChange(Number(value))}
-            >
-              <SelectTrigger className='hidden h-8 w-17.5 sm:flex'>
-                <SelectValue placeholder={pageSize.toString()} />
-              </SelectTrigger>
-              <SelectContent>
-                {[10, 20, 30, 50, 100].map((size) => (
-                  <SelectItem key={size} value={size.toString()}>
-                    {size}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {!pagination.fitToContainer && (
+              <>
+                <div className='hidden sm:block'>Itens por página</div>
+                <Select
+                  value={pageSize.toString()}
+                  onValueChange={(value) => handlePageSizeChange(Number(value))}
+                >
+                  <SelectTrigger className='hidden h-8 w-17.5 sm:flex'>
+                    <SelectValue placeholder={pageSize.toString()} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[10, 20, 30, 50, 100].map((size) => (
+                      <SelectItem key={size} value={size.toString()}>
+                        {size}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </>
+            )}
             <div>
               {pagination.totalCount > 0
                 ? `${(currentPage - 1) * pageSize + 1}-${Math.min(

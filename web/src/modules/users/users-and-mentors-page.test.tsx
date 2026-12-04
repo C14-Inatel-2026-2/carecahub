@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MentorsPage } from '@/modules/mentors/mentors-page'
 import type { LoggedUser } from '@/types/auth'
 import type { User, UserAnalyticsResponse } from '@/types/user'
-import { formatClassroomFilterLabel, UsersPage } from './users-page'
+import { formatClassroomFilterLabel, getUsersTablePageSize, UsersPage } from './users-page'
 
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
@@ -86,5 +86,11 @@ describe('users and mentors tables', () => {
         { id: 'classroom-a', name: 'Turma A', semester: '2026.2' },
       ])
     ).toBe('Turma A · 2026.2')
+  })
+
+  it('uses the available table height to determine how many user rows fit', () => {
+    expect(getUsersTablePageSize(352)).toBe(4)
+    expect(getUsersTablePageSize(364)).toBe(5)
+    expect(getUsersTablePageSize(40)).toBe(1)
   })
 })

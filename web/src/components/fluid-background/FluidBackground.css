@@ -1,0 +1,57 @@
+.ch-fluid {
+  --fluid-bg: var(--fluid-dark-bg, #09090b);
+  position: relative;
+  isolation: isolate;
+  background: var(--fluid-bg, #09090b);
+  min-width: 0;
+}
+.light .ch-fluid {
+  --fluid-bg: var(--fluid-light-bg);
+}
+.ch-fluid--section {
+  overflow: hidden;
+}
+.ch-fluid--viewport {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.ch-fluid__background {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse at 25% 75%,
+      color-mix(in srgb, var(--fluid-color-a) 22%, transparent),
+      transparent 50%
+    ),
+    radial-gradient(
+      ellipse at 75% 25%,
+      color-mix(in srgb, var(--fluid-color-b) 20%, transparent),
+      transparent 50%
+    ),
+    var(--fluid-bg);
+}
+.ch-fluid--viewport > .ch-fluid__background {
+  position: fixed;
+}
+.ch-fluid__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: var(--fluid-opacity, 0.82);
+  filter: blur(0.1px);
+}
+.ch-fluid__overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--fluid-bg);
+  opacity: var(--fluid-overlay, 0.26);
+}
+.ch-fluid__content {
+  position: relative;
+  z-index: 1;
+  min-height: inherit;
+}

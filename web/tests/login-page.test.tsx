@@ -69,7 +69,7 @@ describe('LoginPage', () => {
     await mocks.submit!(values)
     expect(mocks.writer).toHaveBeenCalledWith('POST /auth/login', { body: values, silent: true })
     expect(mocks.setUser).toHaveBeenCalledWith(user)
-    expect(mocks.navigate).toHaveBeenCalledWith('/groups', { replace: true })
+    expect(mocks.navigate).toHaveBeenCalledWith('/auth/loading?next=%2Fgroups', { replace: true })
   })
 
   it('keeps the user on login and associates a friendly API error with the form', async () => {
@@ -89,7 +89,7 @@ describe('LoginPage', () => {
     mocks.writer.mockResolvedValue({ ok: true, data: { user: { id: '1' } } })
     renderToStaticMarkup(<LoginPage />)
     await mocks.submit!(values)
-    expect(mocks.navigate).toHaveBeenCalledWith('/', { replace: true })
+    expect(mocks.navigate).toHaveBeenCalledWith('/auth/loading?next=%2F', { replace: true })
   })
 
   it('disables submitting while pending and keeps login required indicators hidden', () => {
