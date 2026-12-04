@@ -105,7 +105,7 @@ const userRow = (overrides: Record<string, unknown> = {}) => ({
   name: 'Member',
   registration: 123456,
   githubName: null,
-  classroom: 'A',
+  classroomId: 'classroom-a',
   email: 'member@example.com',
   role: 'student',
   status: 'active',
@@ -121,7 +121,7 @@ const userDto = (overrides: Record<string, unknown> = {}) => ({
   name: 'Member',
   registration: 123456,
   githubName: null,
-  classroom: 'A',
+  classroomId: 'classroom-a',
   email: 'member@example.com',
   role: 'student',
   status: 'active',
@@ -135,7 +135,7 @@ const userDto = (overrides: Record<string, unknown> = {}) => ({
 describe('GroupService.create', () => {
   it('creates a group with the authenticated student as leader and member', async () => {
     const service = createService([
-      [{ id: leaderId, groupId: null, status: 'active' }],
+      [{ id: leaderId, groupId: null, classroomId: 'classroom-a', status: 'active' }],
       [],
       [groupRecord],
       [],
@@ -149,7 +149,7 @@ describe('GroupService.create', () => {
 
   it('returns the public group DTO and writes the group and leader link in one transaction', async () => {
     const service = createService([
-      [{ id: leaderId, groupId: null, status: 'active' }],
+      [{ id: leaderId, groupId: null, classroomId: 'classroom-a', status: 'active' }],
       [],
       [groupRecord],
       [],
@@ -174,6 +174,7 @@ describe('GroupService.create', () => {
     assert.deepEqual(service.queryLog.find((entry) => entry.op === 'values')?.arg, {
       friendlyId: 'Grupo 1',
       leaderId,
+      classroomId: 'classroom-a',
     })
     assert.deepEqual(
       service.queryLog.filter((entry) => entry.op === 'set').map((entry) => entry.arg),
@@ -198,7 +199,7 @@ describe('GroupService.create', () => {
 
   it('rejects when the friendlyId is already in use by an active group', async () => {
     const service = createService([
-      [{ id: leaderId, groupId: null, status: 'active' }],
+      [{ id: leaderId, groupId: null, classroomId: 'classroom-a', status: 'active' }],
       [{ id: otherGroupId }],
     ])
 
@@ -211,7 +212,7 @@ describe('GroupService.create', () => {
   it('maps a database unique violation to alreadyExists', async () => {
     const uniqueViolation = Object.assign(new Error('duplicate key'), { code: '23505' })
     const service = createService([
-      [{ id: leaderId, groupId: null, status: 'active' }],
+      [{ id: leaderId, groupId: null, classroomId: 'classroom-a', status: 'active' }],
       [],
       uniqueViolation,
     ])
@@ -224,7 +225,7 @@ describe('GroupService.create', () => {
   it('propagates an unexpected database error instead of reporting success', async () => {
     const dbError = Object.assign(new Error('connection reset'), { code: '08006' })
     const service = createService([
-      [{ id: leaderId, groupId: null, status: 'active' }],
+      [{ id: leaderId, groupId: null, classroomId: 'classroom-a', status: 'active' }],
       [],
       dbError,
     ])
@@ -413,7 +414,7 @@ describe('GroupService.addUserToGroup', () => {
   it('adds an active user without a group and returns the public user DTO', async () => {
     const service = createService([
       [{ id: groupId, leaderId }],
-      [{ id: memberId, groupId: null, status: 'active' }],
+      [{ id: memberId, groupId: null, classroomId: 'classroom-a', status: 'active' }],
       [{ count: 1 }],
       [userRow()],
     ])
@@ -431,7 +432,7 @@ describe('GroupService.addUserToGroup', () => {
   it('allows an admin to add a user to any group', async () => {
     const service = createService([
       [{ id: groupId, leaderId }],
-      [{ id: memberId, groupId: null, status: 'active' }],
+      [{ id: memberId, groupId: null, classroomId: 'classroom-a', status: 'active' }],
       [{ count: 1 }],
       [userRow()],
     ])
@@ -460,13 +461,25 @@ describe('GroupService.addUserToGroup', () => {
   it('rejects a seventh active member', async () => {
     const service = createService([
       [{ id: groupId, leaderId }],
-      [{ id: memberId, groupId: null, status: 'active' }],
+      [{ id: memberId, groupId: null, classroomId: 'classroom-a', status: 'active' }],
       [{ count: 6 }],
     ])
 
     const result = await service.addUserToGroup(memberId, groupId, student(leaderId))
 
     assert.deepEqual(result, { ok: false, errKey: ErrKeys.limitReached })
+  })
+
+  it('rejects a student from a different classroom', async () => {
+    const service = createService([
+      [{ ...groupRecord, classroomId: 'classroom-a' }],
+      [{ id: memberId, groupId: null, classroomId: 'classroom-b', status: 'active' }],
+    ])
+
+    const result = await service.addUserToGroup(memberId, groupId, student(leaderId))
+
+    assert.deepEqual(result, { ok: false, errKey: ErrKeys.invalidPayload })
+    assert.equal(service.queryLog.filter((entry) => entry.op === 'update').length, 0)
   })
 
   it('forbids a regular member from adding users and stops after the access check', async () => {
@@ -481,7 +494,7 @@ describe('GroupService.addUserToGroup', () => {
   it('currently throws when the update returns no row instead of returning an error', async () => {
     const service = createService([
       [{ id: groupId, leaderId }],
-      [{ id: memberId, groupId: null, status: 'active' }],
+      [{ id: memberId, groupId: null, classroomId: 'classroom-a', status: 'active' }],
       [{ count: 1 }],
       [],
     ])

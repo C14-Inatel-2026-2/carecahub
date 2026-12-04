@@ -15,6 +15,7 @@ import { LoggerModule } from './providers/logger/logger.module'
 import { MailModule } from './providers/mail/mail.module'
 import { ActivityModule } from './resources/activities/activity.module'
 import { AuthModule } from './resources/auth/auth.module'
+import { ClassroomModule } from './resources/classrooms/classroom.module'
 import { GroupModule } from './resources/groups/group.module'
 import { NotificationModule } from './resources/notification/notification.module'
 import { ProjectModule } from './resources/projects/project.module'
@@ -30,6 +31,7 @@ import { UsersModule } from './resources/users/user.module'
     LoggerModule,
     MailModule,
     AuthModule,
+    ClassroomModule,
     UsersModule,
     RepositoryModule,
     ProjectModule,

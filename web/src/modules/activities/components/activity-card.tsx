@@ -10,6 +10,7 @@ export function ActivityCard({ activity }: { activity: Activity }) {
       className='flex h-fit flex-col gap-2 rounded-sm border border-border/70 bg-card p-5 shadow-lg/40 shadow-muted-foreground/10 hover:shadow-lg/60 hover:shadow-muted-foreground/30 text-foreground items-start justify-start'
       render={<Link to={activityDetailsRoute(activity.id)} />}
       variant='card'
+      nativeButton={false}
     >
       <div className='flex w-full items-start justify-between gap-3'>
         <div className='flex min-w-0 items-center gap-3'>

@@ -8,8 +8,8 @@ export type UserStatus = (typeof USER_STATUS)[number]
 
 export const manageableRolesByRole: Record<UserRole, UserRole[]> = {
   admin: ['admin', 'teacher', 'mentor', 'student'],
-  teacher: [],
-  mentor: [],
+  teacher: ['student'],
+  mentor: ['student'],
   student: [],
 }
 
@@ -54,6 +54,7 @@ const userFieldsSchema = z.object({
   registration: registrationSchema,
   githubName: optionalText(39, 'O usuário do GitHub deve ter no máximo 39 caracteres.'),
   classroom: optionalText(2, 'A turma deve ter no máximo 2 caracteres.'),
+  classroomId: z.string().uuid('Selecione uma turma válida.').optional(),
   email: z.email('Informe um e-mail válido.'),
   password: z
     .string()
@@ -70,6 +71,7 @@ type AcademicData = {
   registration?: number
   githubName?: string
   classroom?: string
+  classroomId?: string
 }
 
 export const isRegistrationRequired = (role: UserRole | undefined) =>
@@ -83,6 +85,13 @@ const validateAcademicFields = (data: AcademicData, context: z.RefinementCtx) =>
       message: 'A matrícula é obrigatória para alunos e monitores.',
     })
   }
+  if (data.role === 'student' && !data.classroomId) {
+    context.addIssue({
+      code: 'custom',
+      path: ['classroomId'],
+      message: 'Selecione uma turma.',
+    })
+  }
 }
 
 const cleanAcademicFields = <T extends AcademicData>(data: T): T => ({
@@ -91,7 +100,8 @@ const cleanAcademicFields = <T extends AcademicData>(data: T): T => ({
     ? data.registration
     : undefined,
   githubName: academicFieldsByRole[data.role].includes('githubName') ? data.githubName : undefined,
-  classroom: academicFieldsByRole[data.role].includes('classroom') ? data.classroom : undefined,
+  classroom: academicFieldsByRole[data.role].includes('classroom') ? undefined : undefined,
+  classroomId: data.role === 'student' ? data.classroomId : undefined,
 })
 
 export const createUserSchema = userFieldsSchema
@@ -117,6 +127,7 @@ export type User = {
   registration: number | null
   githubName: string | null
   classroom: string | null
+  classroomId?: string | null
   email: string
   role: UserRole
   status: UserStatus

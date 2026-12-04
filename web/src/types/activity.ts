@@ -89,6 +89,7 @@ export const activityFormSchema = z.object({
   allowLateSubmissions: z.boolean(),
   submissionType: z.enum(['links', 'files', 'both']),
   attachmentIds: z.array(z.string().uuid()).max(10),
+  classroomIds: z.array(z.string().uuid()),
 })
 
 export type ActivityFormRequest = z.infer<typeof activityFormSchema>

@@ -23,6 +23,7 @@ describe('createUserSchema', () => {
       registration: 1000002,
       githubName: undefined,
       classroom: undefined,
+      classroomId: undefined,
       email: 'student@carecahub.local',
       password: 'Student@123',
       role: 'mentor',
@@ -44,8 +45,8 @@ describe('createUserSchema', () => {
   it('defines the manageable roles for every requester role', () => {
     expect(manageableRolesByRole).toEqual({
       admin: ['admin', 'teacher', 'mentor', 'student'],
-      teacher: [],
-      mentor: [],
+      teacher: ['student'],
+      mentor: ['student'],
       student: [],
     })
   })

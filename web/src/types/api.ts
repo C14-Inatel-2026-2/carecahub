@@ -27,4 +27,6 @@ export type PaginateParams = {
   searchScope?: 'groups' | 'projects'
   startDate?: Date
   endDate?: Date
+  classroomId?: string
+  roles?: string | string[]
 }

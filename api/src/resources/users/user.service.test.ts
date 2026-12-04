@@ -32,7 +32,7 @@ describe('UsersService', () => {
         role,
         registration: null,
         githubName: 'own-gh',
-        classroom: null,
+        classroomId: null,
         status: 'active',
         two_factor: false,
         createdAt: new Date(),
@@ -94,7 +94,7 @@ describe('UsersService', () => {
             name: 'Ada',
             registration: 12345,
             githubName: 'ada',
-            classroom: 'A1',
+            classroomId: 'classroom-a1',
             email: 'ada@example.com',
             role: 'student',
             status: 'active',
@@ -117,7 +117,7 @@ describe('UsersService', () => {
       name: 'Ada',
       registration: 12345,
       githubName: 'ada',
-      classroom: 'A1',
+      classroomId: 'classroom-a1',
       email: 'ada@example.com',
       role: 'student',
       status: 'active',
@@ -140,7 +140,7 @@ describe('UsersService', () => {
             name: 'Admin',
             registration: null,
             githubName: 'admin-gh',
-            classroom: null,
+            classroomId: null,
             email: 'admin@example.com',
             role: 'admin',
             status: 'active',
@@ -171,7 +171,7 @@ describe('UsersService', () => {
       name: role,
       registration: role === 'student' || role === 'mentor' ? 123 : null,
       githubName,
-      classroom: role === 'student' ? 'A' : null,
+      classroomId: role === 'student' ? 'classroom-a' : null,
       email: `${role}@example.com`,
       role,
       status: 'active',
@@ -254,6 +254,43 @@ describe('UsersService', () => {
     assert.deepEqual(result, { ok: false, errKey: ErrKeys.forbidden })
   })
 
+  it.each([teacher, mentor])('allows %s.role to create a student', async (requester) => {
+    const now = new Date()
+    const service = createService([
+      [],
+      [
+        {
+          id: 'student-id',
+          name: 'New Student',
+          registration: 12346,
+          githubName: null,
+          classroomId: 'classroom-id',
+          email: 'student@example.com',
+          role: 'student',
+          status: 'active',
+          two_factor: false,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+        },
+      ],
+    ])
+
+    const result = await service.register(
+      {
+        name: 'New Student',
+        registration: 12346,
+        classroomId: 'classroom-id',
+        email: 'student@example.com',
+        password: 'StrongPassword123!',
+        role: 'student',
+      },
+      requester,
+    )
+
+    assert.equal(result.ok, true)
+  })
+
   it('forbids a teacher from creating a mentor', async () => {
     const service = createService([])
 
@@ -295,7 +332,7 @@ describe('UsersService', () => {
           name: 'Student',
           registration: 12348,
           githubName: null,
-          classroom: 'A1',
+          classroomId: 'classroom-a1',
           email: 'student@example.com',
           role: 'student',
           status: 'active',

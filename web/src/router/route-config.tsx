@@ -4,8 +4,11 @@ import { ActivitiesPage } from '@/modules/activities/activities-page'
 import { ActivityComposerPage } from '@/modules/activities/activity-composer-page'
 import { ActivityDetailsPage } from '@/modules/activities/activity-details-page'
 import { ActivityGroupDeliveryPage } from '@/modules/activities/activity-group-delivery-page'
+import { AuthLoadingPage } from '@/modules/auth/auth-loading-page'
 import { LoginPage } from '@/modules/auth/login-page'
 import { RegisterPage } from '@/modules/auth/register-page'
+import { ClassroomDetailsPage } from '@/modules/classrooms/classroom-details-page'
+import { ClassroomsPage } from '@/modules/classrooms/classrooms-page'
 import { GroupsPage } from '@/modules/groups/groups-page'
 import { HomePage } from '@/modules/home/home-page'
 import { MentorsPage } from '@/modules/mentors/mentors-page'
@@ -23,6 +26,7 @@ import { appRoutes } from './routes'
 export const appRouterRoutes = [
   { path: appRoutes.login, Component: LoginPage },
   { path: appRoutes.register, Component: RegisterPage },
+  { path: appRoutes.authLoading, Component: AuthLoadingPage },
   {
     Component: AuthLayout,
     children: [
@@ -61,6 +65,13 @@ export const appRouterRoutes = [
       {
         path: appRoutes.groups,
         children: [{ index: true, Component: GroupsPage }],
+      },
+      {
+        path: appRoutes.classrooms,
+        children: [
+          { index: true, Component: ClassroomsPage },
+          { path: ':classroomId', Component: ClassroomDetailsPage },
+        ],
       },
       {
         path: appRoutes.profile,

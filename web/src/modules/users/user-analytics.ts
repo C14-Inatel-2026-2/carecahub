@@ -2,8 +2,12 @@ import type { UserAnalyticsResponse, UserRole } from '@/types/user'
 
 export const USER_ANALYTICS_ENDPOINT = '/users/analytics'
 
-export function getUserAnalyticsKey(enabled: boolean): string | null {
-  return enabled ? USER_ANALYTICS_ENDPOINT : null
+export function getUserAnalyticsKey(enabled: boolean, classroomId?: string): string | null {
+  return enabled
+    ? classroomId
+      ? `${USER_ANALYTICS_ENDPOINT}?classroomId=${encodeURIComponent(classroomId)}`
+      : USER_ANALYTICS_ENDPOINT
+    : null
 }
 
 export const USER_ANALYTICS_METRICS = [

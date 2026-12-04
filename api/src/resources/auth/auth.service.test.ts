@@ -70,7 +70,11 @@ describe('AuthService', () => {
       {
         db: { select: nextQuery, insert: nextQuery, update: nextQuery },
       } as unknown as DrizzleService,
-      { get: cacheGet, set: cacheSet, delete: cacheDelete } as unknown as CacheService,
+      {
+        get: cacheGet,
+        set: cacheSet,
+        delete: cacheDelete,
+      } as unknown as CacheService,
       { sign, verifyAsync } as unknown as JwtService,
       { sendRegistrationVerificationCode } as unknown as MailService,
       {
@@ -94,13 +98,13 @@ describe('AuthService', () => {
   })
 
   it('sends a code and keeps a registration pending until the email is confirmed', async () => {
-    queryResults.push([])
+    queryResults.push([{ id: 'classroom-1' }], [])
 
     const result = await service.register({
       name: 'Ana Silva',
       email: 'ana@example.com',
       registration: 12345,
-      classroom: 'A',
+      classroomId: '7f1a7a62-b0d8-4b97-a1d5-7922fc16d755',
       password: 'SenhaSegura1',
     })
 
@@ -121,6 +125,7 @@ describe('AuthService', () => {
     })
     cacheGet.mockImplementation(async () => pendingRegistration)
     queryResults.push(
+      [{ id: 'classroom-1' }],
       [],
       [],
       [
@@ -143,7 +148,7 @@ describe('AuthService', () => {
       name: 'Ana Silva',
       email: 'ana@example.com',
       registration: 12345,
-      classroom: 'A',
+      classroomId: '7f1a7a62-b0d8-4b97-a1d5-7922fc16d755',
       password: 'SenhaSegura1',
     })
 

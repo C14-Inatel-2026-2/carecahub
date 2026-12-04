@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form'
 import type { z } from 'zod'
+import { useGet } from '@/api'
 import { FormFieldLabel, FormSchemaProvider } from '@/components/form-fields/form-schema'
 import { InputFF, NumberFF } from '@/components/form-fields/input-ff'
 import { Button } from '@/components/ui/button'
@@ -20,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import type { ClassroomOption } from '@/types/classroom'
 import type { User, UserRole } from '@/types/user'
 import {
   academicFieldsByRole,
@@ -34,6 +36,14 @@ import {
 
 type UserFormInput = z.input<typeof userFormSchema>
 export type UserFormValues = z.output<typeof userFormSchema>
+
+function formatClassroomLabel(
+  classroomId: string | null | undefined,
+  classrooms: ClassroomOption[]
+) {
+  const classroom = classrooms.find(({ id }) => id === classroomId)
+  return classroom ? `${classroom.name} · ${classroom.semester}` : 'Selecione uma turma'
+}
 
 export function UserFormDialog({
   title,
@@ -51,6 +61,7 @@ export function UserFormDialog({
   onSubmit: (values: UserFormValues) => Promise<string | undefined>
 }) {
   const availableRoles = manageableRolesByRole[requesterRole]
+  const { data: classrooms = [] } = useGet('/classrooms/registration-options')
   const defaultRole = user?.role ?? availableRoles.at(-1)
   const form = useForm<UserFormInput, unknown, UserFormValues>({
     resolver: zodResolver(user ? userFormSchema : createUserSchema),
@@ -59,6 +70,7 @@ export function UserFormDialog({
       registration: user?.registration ?? undefined,
       githubName: user?.githubName ?? '',
       classroom: user?.classroom ?? '',
+      classroomId: user?.classroomId ?? '',
       email: user?.email ?? '',
       password: '',
       role: defaultRole,
@@ -73,6 +85,7 @@ export function UserFormDialog({
       registration: user?.registration ?? undefined,
       githubName: user?.githubName ?? '',
       classroom: user?.classroom ?? '',
+      classroomId: user?.classroomId ?? '',
       email: user?.email ?? '',
       password: '',
       role: defaultRole,
@@ -147,8 +160,39 @@ export function UserFormDialog({
               {academicFields.includes('githubName') && (
                 <InputFF name='githubName' label='Usuário do GitHub' />
               )}
-              {academicFields.includes('classroom') && (
-                <InputFF name='classroom' label='Turma' maxLength={2} />
+              {selectedRole === 'student' && (
+                <Controller
+                  control={form.control}
+                  name='classroomId'
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FormFieldLabel name='classroomId' htmlFor='user-classroom'>
+                        Turma
+                      </FormFieldLabel>
+                      <Select value={field.value ?? ''} onValueChange={field.onChange}>
+                        <SelectTrigger
+                          id='user-classroom'
+                          ref={field.ref}
+                          onBlur={field.onBlur}
+                          className='w-full'
+                          aria-invalid={fieldState.invalid}
+                        >
+                          <SelectValue>
+                            {(value) => formatClassroomLabel(value, classrooms)}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {classrooms.map((classroom) => (
+                            <SelectItem key={classroom.id} value={classroom.id}>
+                              {classroom.name} · {classroom.semester}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
+                  )}
+                />
               )}
               <InputFF name='email' label='E-mail' type='email' />
               {!user && <InputFF name='password' label='Senha' type='password' />}
@@ -159,7 +203,7 @@ export function UserFormDialog({
                 {!form.formState.isSubmitting
                   ? user
                     ? submitLabel
-                    : `Criar ${formatUserRole(selectedRole)}`
+                    : (submitLabel ?? `Criar ${formatUserRole(selectedRole)}`)
                   : user
                     ? 'Salvando...'
                     : 'Criando...'}

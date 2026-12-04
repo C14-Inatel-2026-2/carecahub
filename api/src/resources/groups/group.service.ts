@@ -42,12 +42,18 @@ export class GroupService implements IGroupService {
     if (requester.role !== 'student') return { ok: false, errKey: ErrKeys.forbidden }
 
     const [requesterUser] = await this.database.db
-      .select({ id: users.id, groupId: users.groupId, status: users.status })
+      .select({
+        id: users.id,
+        groupId: users.groupId,
+        classroomId: users.classroomId,
+        status: users.status,
+      })
       .from(users)
       .where(and(eq(users.id, requester.userId), isNull(users.deletedAt)))
     if (!requesterUser) return { ok: false, errKey: ErrKeys.notFound }
     if (requesterUser.status !== 'active') return { ok: false, errKey: ErrKeys.forbidden }
     if (requesterUser.groupId) return { ok: false, errKey: ErrKeys.alreadyExists }
+    if (!requesterUser.classroomId) return { ok: false, errKey: ErrKeys.invalidPayload }
 
     const [exists] = await this.database.db
       .select({ id: groups.id })
@@ -59,11 +65,16 @@ export class GroupService implements IGroupService {
       const group = await this.database.db.transaction(async (tx) => {
         const [created] = await tx
           .insert(groups)
-          .values({ friendlyId: input.friendlyId, leaderId: requester.userId })
+          .values({
+            friendlyId: input.friendlyId,
+            leaderId: requester.userId,
+            classroomId: requesterUser.classroomId,
+          })
           .returning({
             id: groups.id,
             friendlyId: groups.friendlyId,
             leaderId: groups.leaderId,
+            classroomId: groups.classroomId,
             createdAt: groups.createdAt,
             updatedAt: groups.updatedAt,
             deletedAt: groups.deletedAt,
@@ -87,6 +98,7 @@ export class GroupService implements IGroupService {
           id: groups.id,
           friendlyId: groups.friendlyId,
           leaderId: groups.leaderId,
+          classroomId: groups.classroomId,
           createdAt: groups.createdAt,
           updatedAt: groups.updatedAt,
           deletedAt: groups.deletedAt,
@@ -134,11 +146,19 @@ export class GroupService implements IGroupService {
     const found = await this.findManageableGroup(groupId, requester)
     if (!found.ok) return found
     const [user] = await this.database.db
-      .select({ id: users.id, groupId: users.groupId, status: users.status })
+      .select({
+        id: users.id,
+        groupId: users.groupId,
+        classroomId: users.classroomId,
+        status: users.status,
+      })
       .from(users)
       .where(and(eq(users.id, userId), isNull(users.deletedAt)))
     if (!user) return { ok: false, errKey: ErrKeys.notFound }
     if (user.status !== 'active' || (user.groupId && user.groupId !== groupId)) {
+      return { ok: false, errKey: ErrKeys.invalidPayload }
+    }
+    if (found.group.classroomId && user.classroomId !== found.group.classroomId) {
       return { ok: false, errKey: ErrKeys.invalidPayload }
     }
     if (user.groupId === groupId) return { ok: false, errKey: ErrKeys.alreadyExists }
@@ -232,10 +252,20 @@ export class GroupService implements IGroupService {
     const found = await this.findManageableGroup(groupId, requester)
     if (!found.ok) return found
     const [member] = await this.database.db
-      .select({ id: users.id, groupId: users.groupId, status: users.status })
+      .select({
+        id: users.id,
+        groupId: users.groupId,
+        classroomId: users.classroomId,
+        status: users.status,
+      })
       .from(users)
       .where(and(eq(users.id, leaderId), isNull(users.deletedAt)))
-    if (!member || member.groupId !== groupId || member.status !== 'active') {
+    if (
+      !member ||
+      member.groupId !== groupId ||
+      member.status !== 'active' ||
+      member.classroomId !== found.group.classroomId
+    ) {
       return { ok: false, errKey: ErrKeys.invalidPayload }
     }
 
@@ -248,6 +278,7 @@ export class GroupService implements IGroupService {
           id: groups.id,
           friendlyId: groups.friendlyId,
           leaderId: groups.leaderId,
+          classroomId: groups.classroomId,
           createdAt: groups.createdAt,
           updatedAt: groups.updatedAt,
           deletedAt: groups.deletedAt,
@@ -339,6 +370,7 @@ export class GroupService implements IGroupService {
         id: groups.id,
         friendlyId: groups.friendlyId,
         leaderId: groups.leaderId,
+        classroomId: groups.classroomId,
         createdAt: groups.createdAt,
         updatedAt: groups.updatedAt,
         deletedAt: groups.deletedAt,

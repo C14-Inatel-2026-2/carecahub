@@ -13,6 +13,7 @@ import {
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import { useGet } from '@/api'
 import { writer } from '@/api/writer'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
@@ -80,6 +81,8 @@ export function ActivityComposerPage() {
   const [submissionType, setSubmissionType] = useState<ActivitySubmissionType>('both')
   const [allowLateSubmissions, setAllowLateSubmissions] = useState(false)
   const [attachments, setAttachments] = useState<File[]>([])
+  const [classroomIds, setClassroomIds] = useState<string[]>([])
+  const { data: classrooms = [] } = useGet('/classrooms/registration-options')
   const [publishing, setPublishing] = useState(false)
   const attachmentInputRef = useRef<HTMLInputElement>(null)
   const dueAt = dueDate && dueTime ? `${dueDate}T${dueTime}` : ''
@@ -92,7 +95,7 @@ export function ActivityComposerPage() {
   }
 
   async function publish() {
-    if (!title.trim() || !description.trim() || !dueAt)
+    if (!title.trim() || !description.trim() || !dueAt || classroomIds.length === 0)
       return toast.error('Preencha título, instruções e prazo.')
     setPublishing(true)
     const attachmentIds: string[] = []
@@ -117,6 +120,7 @@ export function ActivityComposerPage() {
         submissionType,
         allowLateSubmissions,
         attachmentIds,
+        classroomIds,
       },
       silent: true,
     })
@@ -127,7 +131,7 @@ export function ActivityComposerPage() {
   }
 
   return (
-    <main className='flex min-h-full flex-col bg-background'>
+    <main className='flex min-h-full flex-col'>
       <header className='flex h-14 items-center border-b px-5'>
         <Link
           className='text-sm text-muted-foreground hover:text-foreground'
@@ -211,6 +215,26 @@ export function ActivityComposerPage() {
           </div>
         </section>
         <aside className='space-y-4'>
+          <div className='rounded-lg border p-4 bg-card'>
+            <p className='mb-3 text-sm font-medium'>Turmas destinatárias</p>
+            <div className='grid gap-2'>
+              {classrooms.map((classroom) => (
+                <label key={classroom.id} className='flex items-center gap-2 text-sm'>
+                  <Checkbox
+                    checked={classroomIds.includes(classroom.id)}
+                    onCheckedChange={(checked) =>
+                      setClassroomIds((current) =>
+                        checked
+                          ? [...current, classroom.id]
+                          : current.filter((id) => id !== classroom.id)
+                      )
+                    }
+                  />
+                  {classroom.name} · {classroom.semester}
+                </label>
+              ))}
+            </div>
+          </div>
           <div>
             <div className='grid gap-4'>
               <div className='grid grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-3'>
@@ -221,7 +245,7 @@ export function ActivityComposerPage() {
                       <Button
                         type='button'
                         variant='outline'
-                        className='w-full justify-start font-normal'
+                        className='w-full justify-start font-normal bg-card'
                         aria-label='Selecionar data de entrega'
                       />
                     }
@@ -245,7 +269,7 @@ export function ActivityComposerPage() {
                       <Button
                         type='button'
                         variant='outline'
-                        className='w-full justify-start font-normal'
+                        className='w-full justify-start font-normal bg-card'
                         aria-label='Selecionar horário de entrega'
                       />
                     }
@@ -295,7 +319,7 @@ export function ActivityComposerPage() {
                   value={submissionType}
                   onValueChange={(value) => setSubmissionType(value as ActivitySubmissionType)}
                 >
-                  <SelectTrigger className='w-full' aria-label='Tipo de entrega'>
+                  <SelectTrigger className='w-full bg-card' aria-label='Tipo de entrega'>
                     <span data-slot='select-value'>{submissionTypeLabels[submissionType]}</span>
                   </SelectTrigger>
                   <SelectContent>

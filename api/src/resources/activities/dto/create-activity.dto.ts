@@ -36,4 +36,9 @@ export class CreateActivityDto {
   @ArrayMaxSize(10)
   @IsUUID('4', { each: true })
   attachmentIds: string[] = []
+
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  classroomIds: string[] = []
 }

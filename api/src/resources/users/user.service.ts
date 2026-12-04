@@ -1,6 +1,6 @@
 import { groups, USER_ROLES, type UserRole, users } from '@db'
 import { Injectable } from '@nestjs/common'
-import { and, asc, count, eq, ilike, inArray, isNull, ne, or } from 'drizzle-orm'
+import { and, asc, count, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { userPublicColumns } from '@/drizzle/schema/entities'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { GitHubService } from '@/providers/github/github.service'
@@ -34,7 +34,7 @@ export class UsersService implements IUsersService {
   }
 
   async register(input: CreateUserDto, requester: UserMetadata): Promise<UpsertUserOutput> {
-    if (!this.canManage(requester)) {
+    if (!this.canRegister(requester, input.role)) {
       return { ok: false, errKey: ErrKeys.forbidden }
     }
 
@@ -51,7 +51,7 @@ export class UsersService implements IUsersService {
           name: input.name,
           registration: input.registration,
           githubName: input.githubName,
-          classroom: input.classroom,
+          classroomId: input.classroomId,
           email: input.email,
           password: await hashPassword(input.password),
           role: input.role,
@@ -89,8 +89,10 @@ export class UsersService implements IUsersService {
             ilike(users.name, `%${query.search}%`),
             ilike(users.email, `%${query.search}%`),
             ilike(users.githubName, `%${query.search}%`),
+            ilike(sql<string>`${users.role}::text`, `%${query.search}%`),
           )
         : undefined,
+      query.classroomId ? eq(users.classroomId, query.classroomId) : undefined,
     )
     const [userRows, totalCount] = await Promise.all([
       this.database.db
@@ -194,7 +196,7 @@ export class UsersService implements IUsersService {
     return { ok: true, ...GetUserDto.toDto(user as GetUserDtoRecord) }
   }
 
-  async getAnalytics(requester: UserMetadata): Promise<UserAnalyticsOutput> {
+  async getAnalytics(requester: UserMetadata, classroomId?: string): Promise<UserAnalyticsOutput> {
     if (!this.canManage(requester)) {
       return { ok: false, errKey: ErrKeys.forbidden }
     }
@@ -202,7 +204,13 @@ export class UsersService implements IUsersService {
     const rows = await this.database.db
       .select({ role: users.role, count: count() })
       .from(users)
-      .where(and(isNull(users.deletedAt), ne(users.status, 'deleted')))
+      .where(
+        and(
+          isNull(users.deletedAt),
+          ne(users.status, 'deleted'),
+          classroomId ? eq(users.classroomId, classroomId) : undefined,
+        ),
+      )
       .groupBy(users.role)
 
     const counts: Record<UserRole, number> = {
@@ -233,5 +241,12 @@ export class UsersService implements IUsersService {
 
   private canManage(requester: UserMetadata | undefined): boolean {
     return requester?.role === 'admin'
+  }
+
+  private canRegister(requester: UserMetadata | undefined, targetRole: UserRole): boolean {
+    return (
+      requester?.role === 'admin' ||
+      (['teacher', 'mentor'].includes(requester?.role ?? '') && targetRole === 'student')
+    )
   }
 }

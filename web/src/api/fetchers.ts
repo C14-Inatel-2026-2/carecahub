@@ -21,7 +21,7 @@ export interface FetcherParams {
 }
 
 export function buildQueryString(
-  params?: Record<string, string | number | boolean | Date | undefined | null>
+  params?: Record<string, string | string[] | number | boolean | Date | undefined | null>
 ): string {
   if (!params) return ''
 
@@ -30,7 +30,14 @@ export function buildQueryString(
     new URLSearchParams(
       Object.entries(params)
         .filter(([_, value]) => value !== undefined && value !== null)
-        .map(([key, value]) => [key, value instanceof Date ? value.toISOString() : String(value)])
+        .map(([key, value]) => [
+          key,
+          value instanceof Date
+            ? value.toISOString()
+            : Array.isArray(value)
+              ? value.join(',')
+              : String(value),
+        ])
     ).toString()
   )
 }

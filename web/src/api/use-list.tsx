@@ -9,6 +9,7 @@ import type {
   ProjectActivityDelivery,
 } from '@/types/activity'
 import type { PaginateParams, PaginateResponse } from '@/types/api'
+import type { Classroom, ClassroomOption } from '@/types/classroom'
 import type { GetGroupResponse } from '@/types/group'
 import type { Notification } from '@/types/notification'
 import type { GetProjectResponse, ProjectContribution } from '@/types/project'
@@ -24,6 +25,7 @@ type UseListParams = {
     | '/notifications'
     | '/notifications/group-invites/candidates'
     | '/activities'
+    | '/classrooms'
   params: PaginateParams
 }
 
@@ -46,6 +48,9 @@ type ResponseTypeMap = {
   '/activities/:id/pipeline': ActivityPipeline
   '/activities/:id/group-delivery': ActivityGroupDelivery
   '/activities/:id/submissions': { data: ActivitySubmission[] }
+  '/classrooms': Classroom
+  '/classrooms/:id': Classroom
+  '/classrooms/registration-options': ClassroomOption[]
 }
 
 /**
@@ -70,7 +75,9 @@ export function useList<T extends UseListParams>({
   const userId = useUser((state) => state.user?.id)
   const swrKey: FetcherParams | null = disabled
     ? null
-    : { url: `${endpoint}${buildQueryString(params)}`, userId }
+    : userId
+      ? { url: `${endpoint}${buildQueryString(params)}`, userId }
+      : null
 
   const response = useSWR<PaginateResponse<ResponseTypeMap[T['endpoint']]>>(swrKey)
 

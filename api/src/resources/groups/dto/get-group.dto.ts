@@ -13,6 +13,7 @@ export type GetGroupDtoRecord = {
   id: string
   friendlyId: string
   leaderId: string
+  classroomId: string | null
   createdAt: Date
   updatedAt: Date
   deletedAt: Date | null
@@ -24,6 +25,9 @@ export class GetGroupDto extends BaseDto<GetGroupDto> {
 
   @ApiProperty()
   leaderId: string
+
+  @ApiProperty({ required: false })
+  classroomId?: string
 
   @ApiProperty({ type: [String] })
   tags: GroupTag[]
@@ -46,6 +50,7 @@ export class GetGroupDto extends BaseDto<GetGroupDto> {
       id: group.id,
       friendlyId: group.friendlyId,
       leaderId: group.leaderId,
+      ...(group.classroomId ? { classroomId: group.classroomId } : {}),
       tags,
       members,
       project,

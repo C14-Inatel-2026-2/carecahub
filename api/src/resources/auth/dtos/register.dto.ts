@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsEmail, IsInt, IsString, IsStrongPassword, Length, MinLength } from 'class-validator'
+import {
+  IsEmail,
+  IsInt,
+  IsString,
+  IsStrongPassword,
+  IsUUID,
+  Length,
+  MinLength,
+} from 'class-validator'
 
 export class RegisterDto {
   @ApiProperty()
@@ -16,9 +24,8 @@ export class RegisterDto {
   registration: number
 
   @ApiProperty()
-  @IsString()
-  @Length(1, 2)
-  classroom: string
+  @IsUUID()
+  classroomId: string
 
   @ApiProperty()
   @IsString()

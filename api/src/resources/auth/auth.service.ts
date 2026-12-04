@@ -1,8 +1,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { users } from '@db'
+import { classrooms, users } from '@db'
 import { Injectable, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { CookieOptions, Request as ExpressRequest, Response } from 'express'
 import { CacheService } from '@/providers/cache/cache.service'
 import { CacheKey } from '@/providers/cache/cache.types'
@@ -236,6 +236,12 @@ export class AuthService implements IAuthService {
   }
 
   async register(input: RegisterDto): ServiceOutput<RegistrationStartResponse> {
+    const [classroom] = await this.database.db
+      .select({ id: classrooms.id })
+      .from(classrooms)
+      .where(and(eq(classrooms.id, input.classroomId), isNull(classrooms.archivedAt)))
+    if (!classroom) return { ok: false, errKey: ErrKeys.invalidPayload }
+
     const [existingUser] = await this.database.db
       .select({ id: users.id })
       .from(users)
@@ -254,7 +260,7 @@ export class AuthService implements IAuthService {
         name: input.name,
         email: input.email,
         registration: input.registration,
-        classroom: input.classroom,
+        classroomId: input.classroomId,
         passwordHash: await hashPassword(input.password),
         codeHash: this.hashVerificationCode(code),
         attempts: 0,
@@ -284,7 +290,10 @@ export class AuthService implements IAuthService {
       await this.cache.set({
         key: CacheKey.registrationVerification,
         scope: input.verificationId,
-        value: { ...pendingRegistration, attempts: pendingRegistration.attempts + 1 },
+        value: {
+          ...pendingRegistration,
+          attempts: pendingRegistration.attempts + 1,
+        },
         ttl: REGISTRATION_CODE_TTL,
       })
       return { ok: false, errKey: ErrKeys.invalidCredentials }
@@ -309,13 +318,16 @@ export class AuthService implements IAuthService {
         name: pendingRegistration.name,
         email: pendingRegistration.email,
         registration: pendingRegistration.registration,
-        classroom: pendingRegistration.classroom,
+        classroomId: pendingRegistration.classroomId,
         password: pendingRegistration.passwordHash,
         role: 'student',
       })
       .returning(publicColumns)
 
-    await this.cache.delete({ key: CacheKey.registrationVerification, scope: input.verificationId })
+    await this.cache.delete({
+      key: CacheKey.registrationVerification,
+      scope: input.verificationId,
+    })
 
     const { accessToken, refreshToken } = await this.prepareNewTokens(user.id, {
       userId: user.id,
@@ -349,7 +361,11 @@ export class AuthService implements IAuthService {
     await this.cache.set({
       key: CacheKey.registrationVerification,
       scope: input.verificationId,
-      value: { ...pendingRegistration, codeHash: this.hashVerificationCode(code), attempts: 0 },
+      value: {
+        ...pendingRegistration,
+        codeHash: this.hashVerificationCode(code),
+        attempts: 0,
+      },
       ttl: REGISTRATION_CODE_TTL,
     })
     await this.mailService.sendRegistrationVerificationCode({

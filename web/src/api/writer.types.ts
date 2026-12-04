@@ -14,6 +14,7 @@ import type {
   RegistrationVerificationResponse,
   TwoFactorAuthRequest,
 } from '@/types/auth'
+import type { Classroom } from '@/types/classroom'
 import type { CreateGroupRequest, Group, PromoteLeaderRequest } from '@/types/group'
 import type {
   CreateGroupInviteRequest,
@@ -42,6 +43,11 @@ import type { CreateUserRequest, UpdateUserRequest, User } from '@/types/user'
  * To add a new endpoint, just add one entry here. That's it.
  */
 export type WriterMap = {
+  'POST /classrooms': {
+    body: { name: string; semester: string }
+    response: Classroom
+  }
+  'PATCH /classrooms/:id/archive': { body: void; response: Classroom }
   'POST /files/private': {
     body: FormData
     response: {

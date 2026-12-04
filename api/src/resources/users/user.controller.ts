@@ -15,7 +15,7 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Post()
-  @Roles(['admin'])
+  @Roles(['admin', 'teacher', 'mentor'])
   register(@User() requester: UserMetadata, @Body() body: CreateUserDto) {
     return this.usersService.register(body, requester)
   }
@@ -29,8 +29,8 @@ export class UsersController {
   @Get('analytics')
   @Roles(['admin'])
   @ApiResponse({ type: GetUserAnalyticsDto })
-  getAnalytics(@User() requester: UserMetadata) {
-    return this.usersService.getAnalytics(requester)
+  getAnalytics(@User() requester: UserMetadata, @Query() query?: GetUserQueryDto) {
+    return this.usersService.getAnalytics(requester, query?.classroomId)
   }
 
   @Get(':id')

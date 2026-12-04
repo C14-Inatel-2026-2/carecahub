@@ -4,11 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MentorsPage } from '@/modules/mentors/mentors-page'
 import type { LoggedUser } from '@/types/auth'
 import type { User, UserAnalyticsResponse } from '@/types/user'
-import { UsersPage } from './users-page'
+import { formatClassroomFilterLabel, getUsersTablePageSize, UsersPage } from './users-page'
 
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   useList: vi.fn(),
+  useGet: vi.fn(),
   user: {
     id: 'admin-1',
     name: 'Admin',
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   } as LoggedUser,
 }))
 
-vi.mock('@/api', () => ({ useList: mocks.useList }))
+vi.mock('@/api', () => ({ useList: mocks.useList, useGet: mocks.useGet }))
 vi.mock('@/mocks/config', () => ({ isMockAPIEnabled: false }))
 vi.mock('@/stores/use-user', () => ({
   useUser: (selector: (state: { user: LoggedUser }) => unknown) => selector({ user: mocks.user }),
@@ -57,6 +58,7 @@ describe('users and mentors tables', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.useList.mockReturnValue({ data: [user], isLoading: false, mutate: mocks.mutate })
+    mocks.useGet.mockReturnValue({ data: [] })
   })
 
   it('renders the common user details in both tables', () => {
@@ -76,5 +78,19 @@ describe('users and mentors tables', () => {
 
     expect(usersTable).toContain('Matrícula')
     expect(usersTable).toContain('Turma')
+  })
+
+  it('formats the classroom filter label instead of exposing its id', () => {
+    expect(
+      formatClassroomFilterLabel('classroom-a', [
+        { id: 'classroom-a', name: 'Turma A', semester: '2026.2' },
+      ])
+    ).toBe('Turma A · 2026.2')
+  })
+
+  it('uses the available table height to determine how many user rows fit', () => {
+    expect(getUsersTablePageSize(352)).toBe(4)
+    expect(getUsersTablePageSize(364)).toBe(5)
+    expect(getUsersTablePageSize(40)).toBe(1)
   })
 })

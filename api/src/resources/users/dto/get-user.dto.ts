@@ -2,7 +2,7 @@ import type { UserRole, UserStatus } from '@db'
 import { USER_ROLE, USER_ROLES, USER_STATUSES } from '@db'
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import { Transform } from 'class-transformer'
-import { IsArray, IsEnum, IsOptional } from 'class-validator'
+import { IsArray, IsEnum, IsOptional, IsUUID } from 'class-validator'
 import { BaseDto } from '@/utils/dtos/base.dto'
 import { QueryDto } from '@/utils/dtos/query.dto'
 
@@ -24,6 +24,11 @@ export class GetUserQueryDto extends QueryDto {
   })
   @IsEnum(USER_ROLE, { each: true })
   roles?: UserRole[]
+
+  @ApiPropertyOptional({ description: 'The classroom id to filter students by' })
+  @IsOptional()
+  @IsUUID('4')
+  classroomId?: string
 }
 
 export type GetUserDtoRecord = {
@@ -32,7 +37,7 @@ export type GetUserDtoRecord = {
   name: string
   registration: number | null
   githubName: string | null
-  classroom: string | null
+  classroomId: string | null
   email: string
   role: UserRole
   status: UserStatus
@@ -56,7 +61,7 @@ export class GetUserDto extends BaseDto<GetUserDto> {
   githubName: string | null
 
   @ApiProperty({ nullable: true })
-  classroom: string | null
+  classroomId: string | null
 
   @ApiProperty()
   email: string
@@ -77,7 +82,7 @@ export class GetUserDto extends BaseDto<GetUserDto> {
       name: user.name,
       registration: user.registration,
       githubName: user.githubName,
-      classroom: user.classroom,
+      classroomId: user.classroomId,
       email: user.email,
       role: user.role,
       status: user.status,

@@ -2,6 +2,7 @@ export const appRoutes = {
   home: '/',
   login: '/login',
   register: '/register',
+  authLoading: '/auth/loading',
   users: '/users',
   mentors: '/mentors',
   projects: '/projects',
@@ -13,6 +14,7 @@ export const appRoutes = {
   settings: '/settings',
   activities: '/activities',
   createActivity: '/activities/new',
+  classrooms: '/classrooms',
 } as const satisfies Record<string, `/${string}`>
 
 export type AppRoute = (typeof appRoutes)[keyof typeof appRoutes]
@@ -31,3 +33,6 @@ export const activityDetailsRoute = (activityId: string) =>
 
 export const activityGroupDeliveryRoute = (activityId: string, groupId: string) =>
   `${activityDetailsRoute(activityId)}/groups/${encodeURIComponent(groupId)}`
+
+export const classroomDetailsRoute = (classroomId: string) =>
+  `${appRoutes.classrooms}/${encodeURIComponent(classroomId)}`
