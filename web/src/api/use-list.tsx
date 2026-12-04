@@ -9,13 +9,13 @@ import type {
   ProjectActivityDelivery,
 } from '@/types/activity'
 import type { PaginateParams, PaginateResponse } from '@/types/api'
+import type { Classroom, ClassroomOption } from '@/types/classroom'
 import type { GitHubIntegrationStatus } from '@/types/github-integration'
 import type { GetGroupResponse } from '@/types/group'
 import type { Notification } from '@/types/notification'
 import type { GetProjectResponse, ProjectContribution } from '@/types/project'
 import type { GetRepositoryResponse } from '@/types/repository'
 import type { GetUserResponse } from '@/types/user'
-import type { Classroom, ClassroomOption } from '@/types/classroom'
 
 type UseListParams = {
   endpoint:
