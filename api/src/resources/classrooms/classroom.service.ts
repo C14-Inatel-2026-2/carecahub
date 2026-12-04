@@ -1,17 +1,26 @@
-import { activities, activityClassrooms, activitySubmissions, classrooms, groups, projects, repositories, users } from '@db'
+import {
+  activities,
+  activityClassrooms,
+  activitySubmissions,
+  classrooms,
+  groups,
+  projects,
+  repositories,
+  users,
+} from '@db'
 import { Injectable } from '@nestjs/common'
 import { and, asc, count, eq, isNotNull, isNull } from 'drizzle-orm'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { GitHubService } from '@/providers/github/github.service'
 import { ErrKeys, type UserMetadata } from '@/types'
-import type { CreateClassroomDto } from './dto/create-classroom.dto'
-import type { GetClassroomQueryDto } from './dto/get-classroom-query.dto'
 import type {
   ClassroomOption,
   ClassroomSummary,
   GetClassroomOutput,
   ListClassroomOutput,
 } from './classroom.interface'
+import type { CreateClassroomDto } from './dto/create-classroom.dto'
+import type { GetClassroomQueryDto } from './dto/get-classroom-query.dto'
 
 @Injectable()
 export class ClassroomService {
@@ -28,7 +37,10 @@ export class ClassroomService {
       .orderBy(asc(classrooms.semester), asc(classrooms.name))
   }
 
-  async findAll(query: GetClassroomQueryDto, requester: UserMetadata): Promise<ListClassroomOutput> {
+  async findAll(
+    query: GetClassroomQueryDto,
+    requester: UserMetadata,
+  ): Promise<ListClassroomOutput> {
     if (!this.canManage(requester)) return { ok: false, errKey: ErrKeys.forbidden }
     const where = and(
       query.semester ? eq(classrooms.semester, query.semester) : undefined,
@@ -81,7 +93,10 @@ export class ClassroomService {
       .where(and(eq(classrooms.id, id), isNull(classrooms.archivedAt)))
       .returning()
     if (updated) return { ok: true, ...(await this.toSummary(updated)) }
-    const [existing] = await this.database.db.select({ id: classrooms.id }).from(classrooms).where(eq(classrooms.id, id))
+    const [existing] = await this.database.db
+      .select({ id: classrooms.id })
+      .from(classrooms)
+      .where(eq(classrooms.id, id))
     return { ok: false, errKey: existing ? ErrKeys.resourceInUse : ErrKeys.notFound }
   }
 
@@ -93,9 +108,16 @@ export class ClassroomService {
     const classroomFilter = and(eq(groups.classroomId, row.id), isNull(groups.deletedAt))
     const [studentRows, groupRows, projectRows, audienceRows, submissionRows, repositoryRows] =
       await Promise.all([
-        this.database.db.select({ count: count() }).from(users).where(and(eq(users.classroomId, row.id), isNull(users.deletedAt))),
+        this.database.db
+          .select({ count: count() })
+          .from(users)
+          .where(and(eq(users.classroomId, row.id), isNull(users.deletedAt))),
         this.database.db.select({ count: count() }).from(groups).where(classroomFilter),
-        this.database.db.select({ count: count() }).from(projects).innerJoin(groups, eq(projects.groupId, groups.id)).where(and(classroomFilter, isNull(projects.deletedAt))),
+        this.database.db
+          .select({ count: count() })
+          .from(projects)
+          .innerJoin(groups, eq(projects.groupId, groups.id))
+          .where(and(classroomFilter, isNull(projects.deletedAt))),
         this.database.db
           .select({ count: count() })
           .from(activityClassrooms)
@@ -107,10 +129,21 @@ export class ClassroomService {
               isNull(activities.archivedAt),
             ),
           ),
-        this.database.db.select({ count: count() }).from(activitySubmissions).innerJoin(groups, eq(activitySubmissions.groupId, groups.id)).where(and(classroomFilter, isNull(activitySubmissions.invalidatedAt))),
-        this.database.db.select({ url: repositories.url }).from(repositories).innerJoin(projects, eq(repositories.projectId, projects.id)).innerJoin(groups, eq(projects.groupId, groups.id)).where(and(classroomFilter, isNull(projects.deletedAt), isNull(repositories.deletedAt))),
+        this.database.db
+          .select({ count: count() })
+          .from(activitySubmissions)
+          .innerJoin(groups, eq(activitySubmissions.groupId, groups.id))
+          .where(and(classroomFilter, isNull(activitySubmissions.invalidatedAt))),
+        this.database.db
+          .select({ url: repositories.url })
+          .from(repositories)
+          .innerJoin(projects, eq(repositories.projectId, projects.id))
+          .innerJoin(groups, eq(projects.groupId, groups.id))
+          .where(and(classroomFilter, isNull(projects.deletedAt), isNull(repositories.deletedAt))),
       ])
-    const commitResults = await Promise.all(repositoryRows.map((repository) => this.gitHubService.getRepositoryFromUrl(repository.url)))
+    const commitResults = await Promise.all(
+      repositoryRows.map((repository) => this.gitHubService.getRepositoryFromUrl(repository.url)),
+    )
     const audience = Number(audienceRows[0]?.count ?? 0) * Number(groupRows[0]?.count ?? 0)
     const submissions = Number(submissionRows[0]?.count ?? 0)
     return {
@@ -122,7 +155,10 @@ export class ClassroomService {
       groupsCount: Number(groupRows[0]?.count ?? 0),
       projectsCount: Number(projectRows[0]?.count ?? 0),
       deliveryRate: audience === 0 ? 0 : Math.round((submissions / audience) * 100),
-      commitsCount: commitResults.reduce((total, result) => total + (result.success ? result.commitCount : 0), 0),
+      commitsCount: commitResults.reduce(
+        (total, result) => total + (result.success ? result.commitCount : 0),
+        0,
+      ),
     }
   }
 }

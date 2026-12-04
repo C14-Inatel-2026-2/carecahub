@@ -53,7 +53,9 @@ describe('MailService', () => {
       {} as never,
       {} as DrizzleService,
       {} as CacheService,
-      { create: () => ({ log: vi.fn(), warn: vi.fn(), error: vi.fn() }) } as unknown as LoggerFactory,
+      {
+        create: () => ({ log: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+      } as unknown as LoggerFactory,
     )
     const sendMail = vi.spyOn(service, 'sendMail').mockResolvedValue()
 

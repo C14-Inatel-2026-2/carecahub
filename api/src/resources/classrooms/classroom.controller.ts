@@ -15,21 +15,31 @@ export class ClassroomController {
 
   @Get('registration-options')
   @Public()
-  registrationOptions() { return this.classroomService.findRegistrationOptions() }
+  registrationOptions() {
+    return this.classroomService.findRegistrationOptions()
+  }
 
   @Get()
   @Roles(['admin', 'teacher', 'mentor'])
-  findAll(@User() requester: UserMetadata, @Query() query: GetClassroomQueryDto) { return this.classroomService.findAll(query, requester) }
+  findAll(@User() requester: UserMetadata, @Query() query: GetClassroomQueryDto) {
+    return this.classroomService.findAll(query, requester)
+  }
 
   @Get(':id')
   @Roles(['admin', 'teacher', 'mentor'])
-  findOne(@User() requester: UserMetadata, @UUIDParam() id: string) { return this.classroomService.findOne(id, requester) }
+  findOne(@User() requester: UserMetadata, @UUIDParam() id: string) {
+    return this.classroomService.findOne(id, requester)
+  }
 
   @Post()
   @Roles(['admin', 'teacher', 'mentor'])
-  create(@User() requester: UserMetadata, @Body() body: CreateClassroomDto) { return this.classroomService.create(body, requester) }
+  create(@User() requester: UserMetadata, @Body() body: CreateClassroomDto) {
+    return this.classroomService.create(body, requester)
+  }
 
   @Patch(':id/archive')
   @Roles(['admin', 'teacher', 'mentor'])
-  archive(@User() requester: UserMetadata, @UUIDParam() id: string) { return this.classroomService.archive(id, requester) }
+  archive(@User() requester: UserMetadata, @UUIDParam() id: string) {
+    return this.classroomService.archive(id, requester)
+  }
 }

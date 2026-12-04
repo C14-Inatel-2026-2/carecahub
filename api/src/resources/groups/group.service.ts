@@ -42,7 +42,12 @@ export class GroupService implements IGroupService {
     if (requester.role !== 'student') return { ok: false, errKey: ErrKeys.forbidden }
 
     const [requesterUser] = await this.database.db
-      .select({ id: users.id, groupId: users.groupId, classroomId: users.classroomId, status: users.status })
+      .select({
+        id: users.id,
+        groupId: users.groupId,
+        classroomId: users.classroomId,
+        status: users.status,
+      })
       .from(users)
       .where(and(eq(users.id, requester.userId), isNull(users.deletedAt)))
     if (!requesterUser) return { ok: false, errKey: ErrKeys.notFound }
@@ -141,7 +146,12 @@ export class GroupService implements IGroupService {
     const found = await this.findManageableGroup(groupId, requester)
     if (!found.ok) return found
     const [user] = await this.database.db
-      .select({ id: users.id, groupId: users.groupId, classroomId: users.classroomId, status: users.status })
+      .select({
+        id: users.id,
+        groupId: users.groupId,
+        classroomId: users.classroomId,
+        status: users.status,
+      })
       .from(users)
       .where(and(eq(users.id, userId), isNull(users.deletedAt)))
     if (!user) return { ok: false, errKey: ErrKeys.notFound }
@@ -257,7 +267,12 @@ export class GroupService implements IGroupService {
     const found = await this.findManageableGroup(groupId, requester)
     if (!found.ok) return found
     const [member] = await this.database.db
-      .select({ id: users.id, groupId: users.groupId, classroomId: users.classroomId, status: users.status })
+      .select({
+        id: users.id,
+        groupId: users.groupId,
+        classroomId: users.classroomId,
+        status: users.status,
+      })
       .from(users)
       .where(and(eq(users.id, leaderId), isNull(users.deletedAt)))
     if (
