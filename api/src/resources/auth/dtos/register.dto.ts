@@ -29,11 +29,6 @@ export class RegisterDto {
 
   @ApiProperty()
   @IsString()
-  @Length(1, 2)
-  classroom: string
-
-  @ApiProperty()
-  @IsString()
   @IsStrongPassword()
   password: string
 }
