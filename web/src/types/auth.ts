@@ -28,17 +28,12 @@ export const loginSchema = z.object({
 export const registerSchema = z
   .object({
     name: z.string().min(3, 'Informe seu nome completo.'),
+    classroom: z.string().max(1, 'Informe a sua turma da disciplina.'),
     email: z.email('Informe um e-mail válido.'),
     registration: registrationSchema.refine(
       (registration) => registration !== undefined,
       'Informe uma matrícula válida.'
     ),
-    classroom: z
-      .string()
-      .trim()
-      .min(1, 'Informe sua turma.')
-      .max(2, 'A turma deve ter no máximo 2 caracteres.')
-      .transform((classroom) => classroom.toUpperCase()),
     password: passwordSchema,
     passwordConfirmation: z.string(),
   })

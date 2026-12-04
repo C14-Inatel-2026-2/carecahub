@@ -5,19 +5,25 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getBadgeClassNamesByRole } from '@/lib/badges'
+import { useIsMobile } from '@/lib/use-mobile'
 import { cn } from '@/lib/utils'
+import { useUser } from '@/stores/use-user'
 import { type User, userRoleLabels } from '@/types/user'
 
 export function ProfileDetails({ user }: { user: User }) {
+  const { user: loggedUser } = useUser()
   const github = user.gitHubDetails
   const createdAt = github?.createdAt ? new Date(github.createdAt) : null
+  const isMobile = useIsMobile()
   const joinedAt =
     createdAt && !Number.isNaN(createdAt.getTime())
       ? new Intl.DateTimeFormat('pt-BR', {
-          month: 'long',
+          month: isMobile ? 'short' : 'long',
           year: 'numeric',
           timeZone: 'UTC',
-        }).format(createdAt)
+        })
+          .format(createdAt)
+          .replace(isMobile ? /\.?\s+de\s+/ : /$^/, '/')
       : null
 
   return (
@@ -34,12 +40,16 @@ export function ProfileDetails({ user }: { user: User }) {
         <CardContent>
           <dl className='grid gap-5 sm:grid-cols-2'>
             <Detail label='E-mail' value={user.email} icon={<Mail />} />
-            <Detail
-              label='Matrícula'
-              value={user.registration?.toString() ?? 'Não informada'}
-              icon={<GraduationCap />}
-            />
-            <Detail label='Turma' value={user.classroom ?? 'Não informada'} icon={<BookOpen />} />
+            {loggedUser?.role !== 'student' && user.role === 'student' && (
+              <Detail
+                label='Matrícula'
+                value={user.registration?.toString() ?? 'Não informada'}
+                icon={<GraduationCap />}
+              />
+            )}
+            {user.role === 'student' && (
+              <Detail label='Turma' value={user.classroom ?? 'Não informada'} icon={<BookOpen />} />
+            )}
           </dl>
         </CardContent>
       </Card>
@@ -53,7 +63,7 @@ export function ProfileDetails({ user }: { user: User }) {
             {joinedAt && (
               <Badge
                 variant='default'
-                className='bg-foreground/10 px-3 py-4! rounded-r-none -mr-(--card-spacing) text-sm text-foreground'
+                className='bg-foreground/10 px-3 py-4! rounded-r-none -mr-(--card-spacing) text-xs sm:text-sm text-foreground'
               >
                 No GitHub desde {joinedAt}
               </Badge>
@@ -63,7 +73,7 @@ export function ProfileDetails({ user }: { user: User }) {
         <CardContent className='space-y-5 mt-2'>
           {github ? (
             <>
-              <div className='flex flex-col gap-4 sm:flex-row sm:items-start'>
+              <div className='flex flex-col gap-4 items-center sm:flex-row sm:items-start'>
                 {github.avatarUrl && (
                   <img
                     src={github.avatarUrl}
@@ -72,14 +82,15 @@ export function ProfileDetails({ user }: { user: User }) {
                   />
                 )}
                 <div className='min-w-0 space-y-3'>
-                  <p className='break-all font-medium'>@{github.login}</p>
-                  <p className='text-sm text-muted-foreground'>
+                  <p className='break-all font-medium text-center sm:text-start'>{github.login}</p>
+                  <p className='text-sm text-muted-foreground text-center sm:text-start'>
                     {github.bio || 'Este usuário não possui uma biografia pública no GitHub.'}
                   </p>
                   {github.profileUrl && (
                     <Button
                       variant='outline'
                       render={<a href={github.profileUrl} target='_blank' rel='noreferrer' />}
+                      className='px-5 w-full sm:w-fit'
                     >
                       Ver perfil no GitHub <ExternalLink />
                     </Button>

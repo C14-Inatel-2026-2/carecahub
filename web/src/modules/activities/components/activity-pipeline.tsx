@@ -21,42 +21,42 @@ export function ActivityPipeline({
     <section className='mt-6'>
       <div className='grid gap-3 sm:grid-cols-3'>
         <Card>
-          <CardContent className='flex flex-row items-center justify-between text-sm'>
-            <div className='flex flex-row items-center gap-4'>
-              <div className='rounded-md bg-gray-100/80 p-2 text-gray-500 dark:bg-gray-100/10'>
+          <CardContent className='flex items-center justify-between gap-3 text-sm'>
+            <div className='flex min-w-0 items-center gap-3'>
+              <div className='shrink-0 rounded-md bg-gray-100/80 p-2 text-gray-500 dark:bg-gray-100/10'>
                 <EyeDashed />
               </div>
-              Não visualizaram
+              <span className='truncate'>Não visualizaram</span>
             </div>
-            <strong>{pipeline.metrics.notViewed}%</strong>
+            <strong className='shrink-0'>{pipeline.metrics.notViewed}%</strong>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className='flex flex-row items-center justify-between text-sm'>
-            <div className='flex flex-row items-center gap-4'>
-              <div className='rounded-md bg-amber-100/80 p-2 text-amber-500 dark:bg-amber-100/10'>
+          <CardContent className='flex items-center justify-between gap-3 text-sm'>
+            <div className='flex min-w-0 items-center gap-3'>
+              <div className='shrink-0 rounded-md bg-amber-100/80 p-2 text-amber-500 dark:bg-amber-100/10'>
                 <Eye />
               </div>
-              Visualizaram
+              <span className='truncate'>Visualizaram</span>
             </div>
-            <strong>{pipeline.metrics.viewed}%</strong>
+            <strong className='shrink-0'>{pipeline.metrics.viewed}%</strong>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className='flex flex-row items-center justify-between text-sm'>
-            <div className='flex flex-row items-center gap-4'>
-              <div className='rounded-md bg-emerald-100/80 p-2 text-emerald-500 dark:bg-emerald-100/10'>
+          <CardContent className='flex items-center justify-between gap-3 text-sm'>
+            <div className='flex min-w-0 items-center gap-3'>
+              <div className='shrink-0 rounded-md bg-emerald-100/80 p-2 text-emerald-500 dark:bg-emerald-100/10'>
                 <ClipboardCheck />
               </div>
-              Entregaram
+              <span className='truncate'>Entregaram</span>
             </div>
-            <strong>{pipeline.metrics.submitted}%</strong>
+            <strong className='shrink-0'>{pipeline.metrics.submitted}%</strong>
           </CardContent>
         </Card>
       </div>
-      <div className='mt-4 flex gap-3 pb-2'>
+      <div className='mt-4 flex gap-3 overflow-x-auto pb-2'>
         {Object.entries(pipeline.columns).map(([status, groups]) => (
-          <Card key={status} className='min-w-56 flex-1'>
+          <Card key={status} className='min-w-72 flex-none lg:flex-1'>
             <CardHeader>
               <CardTitle className='text-sm'>{pipelineStatusLabels[status]}</CardTitle>
             </CardHeader>
