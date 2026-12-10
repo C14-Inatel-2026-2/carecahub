@@ -27,6 +27,10 @@ const status = {
   ],
 }
 
+function apiPath(input: string) {
+  return new URL(input, window.location.origin).pathname.replace(/^\/api(?=\/)/, '')
+}
+
 function openIntegration(
   role: UserRole,
   options: {
@@ -38,7 +42,7 @@ function openIntegration(
   let synced = false
   let syncAttempted = false
   const requests = vi.fn(async (input: string, init?: RequestInit) => {
-    const { pathname } = new URL(input)
+    const pathname = apiPath(input)
     if (pathname === '/auth/me') {
       return Response.json({
         id: 'user-1',
@@ -173,9 +177,7 @@ describe('Integração GitHub', () => {
 
       expect(button.disabled).toBe(true)
       fireEvent.click(button)
-      expect(requests.mock.calls.some(([input]) => new URL(input).pathname === syncPath)).toBe(
-        false
-      )
+      expect(requests.mock.calls.some(([input]) => apiPath(input) === syncPath)).toBe(false)
     }
   )
 
@@ -228,7 +230,7 @@ describe('Integração GitHub', () => {
         })
       )
     )
-    expect(requests.mock.calls.filter(([input]) => new URL(input).pathname === syncPath)).toEqual([
+    expect(requests.mock.calls.filter(([input]) => apiPath(input) === syncPath)).toEqual([
       [
         expect.stringMatching(/\/github\/integration\/repositories\/sync$/),
         expect.objectContaining({ method: 'POST' }),
@@ -302,8 +304,6 @@ describe('Integração GitHub', () => {
     expect(router.state.location.pathname).toBe('/')
     expect(screen.queryByRole('link', { name: 'Integração GitHub' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Sincronizar repositórios' })).toBeNull()
-    expect(requests.mock.calls.some(([input]) => new URL(input).pathname === statusPath)).toBe(
-      false
-    )
+    expect(requests.mock.calls.some(([input]) => apiPath(input) === statusPath)).toBe(false)
   })
 })

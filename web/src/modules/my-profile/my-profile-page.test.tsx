@@ -42,7 +42,7 @@ function renderProfile({ connected = false, githubAppEnabled = true, path = '/pr
   let githubConnected = connected
   useUser.setState({ user: { ...student, githubConnected, githubAppEnabled }, isLoading: false })
   const fetch = vi.fn((url: string, options?: RequestInit) => {
-    const { pathname } = new URL(url)
+    const pathname = new URL(url, window.location.origin).pathname.replace(/^\/api(?=\/)/, '')
     if (pathname === '/auth/github/link' && options?.method === 'DELETE') {
       githubConnected = false
       return Promise.resolve(Response.json({ ok: true }))
