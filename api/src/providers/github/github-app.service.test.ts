@@ -15,7 +15,7 @@ const { privateKey, publicKey } = generateKeyPairSync('rsa', {
 
 const callbackUrl = 'https://api.example.com/auth/github/callback'
 const jwtService = new JwtService()
-const service = new GitHubAppService(jwtService)
+let service: GitHubAppService
 const originalAdapter = axios.defaults.adapter
 
 function mockGitHub(responses: string[]) {
@@ -30,6 +30,7 @@ function mockGitHub(responses: string[]) {
 }
 
 beforeEach(() => {
+  service = new GitHubAppService(jwtService)
   Object.assign(env, {
     GITHUB_BASE_URL: 'https://api.github.com',
     GITHUB_TIMEOUT: 5000,
@@ -70,6 +71,20 @@ describe('GitHubAppService', () => {
     expect(iat).toBeLessThanOrEqual(Math.floor(Date.now() / 1000))
     expect(exp).toBeGreaterThan(now)
     expect(exp - iat).toBeLessThan(10 * 60)
+  })
+
+  it('reuses an unexpired installation token', async () => {
+    const requests = mockGitHub([
+      JSON.stringify({
+        token: 'test-installation-token',
+        expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+      }),
+    ])
+
+    await expect(service.getInstallationToken()).resolves.toBe('test-installation-token')
+    await expect(service.getInstallationToken()).resolves.toBe('test-installation-token')
+
+    expect(requests).toHaveLength(1)
   })
 
   it('generates an authorization URL with the configured callback and PKCE challenge', () => {
