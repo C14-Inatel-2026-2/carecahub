@@ -9,6 +9,8 @@ export const githubApiHeaders = {
   'X-GitHub-Api-Version': '2026-03-10',
 }
 
+const INSTALLATION_TOKEN_REFRESH_WINDOW_MS = 60_000
+
 export function preserveGitHubId(key: string, value: unknown, context?: { source?: string }) {
   // GitHub sends numeric IDs, which can exceed JavaScript's safe integer range.
   if (key === 'id' && typeof value === 'number') return context?.source
@@ -17,16 +19,38 @@ export function preserveGitHubId(key: string, value: unknown, context?: { source
 
 @Injectable()
 export class GitHubAppService {
+  private cachedInstallationToken?: { value: string; expiresAt: number }
+  private installationTokenRequest?: Promise<string>
+
   constructor(private readonly jwtService: JwtService) {}
 
   async getInstallationToken(): Promise<string> {
+    if (
+      this.cachedInstallationToken &&
+      this.cachedInstallationToken.expiresAt - Date.now() > INSTALLATION_TOKEN_REFRESH_WINDOW_MS
+    ) {
+      return this.cachedInstallationToken.value
+    }
+
+    if (!this.installationTokenRequest) {
+      this.installationTokenRequest = this.requestInstallationToken()
+    }
+
+    try {
+      return await this.installationTokenRequest
+    } finally {
+      this.installationTokenRequest = undefined
+    }
+  }
+
+  private async requestInstallationToken(): Promise<string> {
     const { GITHUB_APP_ENABLED: enabled, GITHUB_APP_INSTALLATION_ID: installationId } = env
     if (!enabled) throw new Error('GitHub App is disabled')
     if (!installationId) throw new Error('Missing GitHub App installation ID')
 
     try {
       const jwt = await this.signAppJwt()
-      const { data } = await axios.post<{ token?: string }>(
+      const { data } = await axios.post<{ token?: string; expires_at?: string }>(
         `/app/installations/${installationId}/access_tokens`,
         undefined,
         {
@@ -37,6 +61,10 @@ export class GitHubAppService {
         },
       )
       if (!data.token) throw new Error('Missing installation token')
+      const expiresAt = data.expires_at ? Date.parse(data.expires_at) : Number.NaN
+      if (Number.isFinite(expiresAt)) {
+        this.cachedInstallationToken = { value: data.token, expiresAt }
+      }
       return data.token
     } catch {
       throw new Error('Failed to get GitHub installation token')

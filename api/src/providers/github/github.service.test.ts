@@ -257,7 +257,8 @@ describe('GitHubService.getRepositoryContributors', () => {
 })
 
 describe('GitHubService.getUserDetails', () => {
-  it('maps selected public fields and encodes the username', async () => {
+  it('uses the installation token when mapping public profile fields', async () => {
+    Object.assign(env, { GITHUB_APP_ENABLED: true })
     const { service, requestedPaths, requests, getInstallationToken } = createService({
       '/users/ada%2Flovelace': {
         data: {
@@ -282,8 +283,8 @@ describe('GitHubService.getUserDetails', () => {
       publicRepos: 0,
     })
     assert.deepEqual(requestedPaths, ['/users/ada%2Flovelace'])
-    expect(requests[0].headers.get('Authorization')).toBeUndefined()
-    expect(getInstallationToken).not.toHaveBeenCalled()
+    expect(requests[0].headers.get('Authorization')).toBe('Bearer test-installation-token')
+    expect(getInstallationToken).toHaveBeenCalledTimes(1)
   })
 
   it('returns null when GitHub fails', async () => {

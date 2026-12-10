@@ -69,7 +69,10 @@ export class GitHubService {
   async getUserDetails(username: string): Promise<GitHubUserDetails | null> {
     try {
       this.logger.info(`GET GitHub user details: ${username}`)
-      const response = await this.publicClient.get<GitHubUserResponse>(
+      const client = env.GITHUB_APP_ENABLED
+        ? await this.createInstallationClient()
+        : this.publicClient
+      const response = await client.get<GitHubUserResponse>(
         `/users/${encodeURIComponent(username)}`,
       )
 
