@@ -10,6 +10,7 @@ import type { NextFunction, Request, Response } from 'express'
 import helmet from 'helmet'
 import { AppModule } from './app.module'
 import { AllExceptionsFilter } from './infra/exceptions.filter'
+import { shouldServeLocalUploads } from './infra/local-uploads'
 import { LoggingInterceptor } from './infra/logging.interceptor'
 import { ResponseValidatorInterceptor } from './infra/response-validator.interceptor'
 import { env } from './providers/config/env'
@@ -69,7 +70,7 @@ async function bootstrap() {
 
   app.use(cookieParser())
 
-  if (env.ENV_SCOPE === 'local') {
+  if (shouldServeLocalUploads(env.ENV_SCOPE)) {
     const uploadDirectory = resolve(process.cwd(), env.LOCAL_UPLOAD_DIR)
     await mkdir(uploadDirectory, { recursive: true })
     app.useStaticAssets(uploadDirectory, { prefix: '/uploads' })
