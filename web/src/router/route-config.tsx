@@ -12,6 +12,7 @@ import { ClassroomsPage } from '@/modules/classrooms/classrooms-page'
 import { GitHubIntegrationPage } from '@/modules/github-integration/github-integration-page'
 import { GroupsPage } from '@/modules/groups/groups-page'
 import { HomePage } from '@/modules/home/home-page'
+import { LoadingPage } from '@/modules/loading/loading-page'
 import { MentorsPage } from '@/modules/mentors/mentors-page'
 import { MyProfilePage } from '@/modules/my-profile/my-profile-page'
 import { CreateProjectPage } from '@/modules/my-project/create-project-page'
@@ -28,6 +29,7 @@ export const appRouterRoutes = [
   { path: appRoutes.login, Component: LoginPage },
   { path: appRoutes.register, Component: RegisterPage },
   { path: appRoutes.authLoading, Component: AuthLoadingPage },
+  { path: appRoutes.loading, Component: LoadingPage },
   {
     Component: AuthLayout,
     children: [

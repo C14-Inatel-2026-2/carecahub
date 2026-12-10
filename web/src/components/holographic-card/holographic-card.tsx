@@ -1,8 +1,7 @@
 import { type CSSProperties, type PointerEvent, useRef } from 'react'
+import { HOLOGRAFIC_CARD_CONFIG as C } from './holographic-card.config'
 import './holographic-card-styles.css'
 
-// Altere somente estas constantes para personalizar a paleta holográfica.
-// A ordem das cores influencia o efeito de difração.
 const HOLOGRAPHIC_COLORS = {
   cyan: '#58e6eb',
   blue: '#6689ff',
@@ -12,17 +11,7 @@ const HOLOGRAPHIC_COLORS = {
   green: '#77c7ac',
 } as const
 
-const MAX_TILT = 10 // graus
-
-const palette = {
-  '--ch-cyan': HOLOGRAPHIC_COLORS.cyan,
-  '--ch-blue': HOLOGRAPHIC_COLORS.blue,
-  '--ch-purple': HOLOGRAPHIC_COLORS.purple,
-  '--ch-pink': HOLOGRAPHIC_COLORS.pink,
-  '--ch-gold': HOLOGRAPHIC_COLORS.gold,
-  '--ch-green': HOLOGRAPHIC_COLORS.green,
-} as CSSProperties
-
+const MAX_TILT = 10
 export interface HolographicCardProps {
   title?: string
   subtitle?: string
@@ -40,6 +29,18 @@ export function HolographicCard({
   const rootRef = useRef<HTMLDivElement>(null)
   const touchRevealed = useRef(false)
 
+  const variables = {
+    '--holographic-card-background': C.background,
+    '--holographic-card-light-bg': C.lightBackground,
+    '--holographic-card-light-border': C.lightBorder,
+    '--ch-cyan': HOLOGRAPHIC_COLORS.cyan,
+    '--ch-blue': HOLOGRAPHIC_COLORS.blue,
+    '--ch-purple': HOLOGRAPHIC_COLORS.purple,
+    '--ch-pink': HOLOGRAPHIC_COLORS.pink,
+    '--ch-gold': HOLOGRAPHIC_COLORS.gold,
+    '--ch-green': HOLOGRAPHIC_COLORS.green,
+  } as CSSProperties
+
   function reset() {
     const root = rootRef.current
     if (!root) return
@@ -55,7 +56,6 @@ export function HolographicCard({
   function updatePointer(event: PointerEvent<HTMLDivElement>) {
     const root = rootRef.current
     if (!root || (event.pointerType === 'touch' && !touchRevealed.current)) return
-    // A área externa não sofre transformações, evitando oscilações nos limites.
     const rect = root.getBoundingClientRect()
     if (!rect.width || !rect.height) return
     const clamp = (n: number) => Math.max(0, Math.min(1, n))
@@ -83,7 +83,7 @@ export function HolographicCard({
     <div
       className={`ch-holo ${className}`.trim()}
       ref={rootRef}
-      style={palette}
+      style={variables}
       data-active='false'
       tabIndex={0}
       role='group'

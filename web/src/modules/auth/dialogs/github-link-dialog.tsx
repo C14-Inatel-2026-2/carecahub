@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { writer } from '@/api/writer'
+import { GitHubIcon } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -57,11 +58,16 @@ export function GitHubLinkDialog({ open, onOpenChange }: GitHubLinkDialogProps) 
       {open === undefined && (
         <DialogTrigger render={<Button variant='outline' />}>Conectar GitHub</DialogTrigger>
       )}
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Conectar GitHub</DialogTitle>
-          <DialogDescription>
-            Conecte sua conta para confirmar a autoria das suas contribuições e habilitar futuras
+      <DialogContent showCloseButton={false} className='md:max-w-2xl!'>
+        <DialogHeader className='flex flex-col items-center justify-center gap-4'>
+          <div className='flex flex-row gap-3 items-center justify-center'>
+            <img src='/carecahub.png' alt='' className='size-11 object-contain' />
+            ...
+            <GitHubIcon className='size-10' />
+          </div>
+          <DialogTitle>Vincular conta do GitHub</DialogTitle>
+          <DialogDescription className='w-full! max-w-full!'>
+            Vincule sua conta para confirmar a autoria das suas contribuições e habilitar futuras
             integrações com o GitHub no CarecaHub.
           </DialogDescription>
         </DialogHeader>
@@ -70,7 +76,7 @@ export function GitHubLinkDialog({ open, onOpenChange }: GitHubLinkDialogProps) 
             Agora não
           </DialogClose>
           <Button type='button' disabled={isConnecting} onClick={() => void connect()}>
-            {isConnecting ? 'Conectando…' : 'Conectar GitHub'}
+            {isConnecting ? 'Vinculando…' : 'Vincular GitHub'}
           </Button>
         </DialogFooter>
       </DialogContent>

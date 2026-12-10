@@ -1,11 +1,16 @@
 import { LoaderCircle } from 'lucide-react'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { HolographicCard } from '@/components/holographic-card'
+import { useVisualEffectsEnabled } from '@/lib/visual-effects'
 import { appRoutes } from '@/router/routes'
 import { useUser } from '@/stores/use-user'
 
-const loadingDelay = 800
+const loadingDelay = 2000
+const HolographicCard = lazy(() =>
+  import('@/components/holographic-card').then(({ HolographicCard }) => ({
+    default: HolographicCard,
+  }))
+)
 
 function safeDestination(destination: string | null) {
   return destination?.startsWith('/') &&
@@ -23,6 +28,7 @@ export function AuthLoadingPage() {
   const user = useUser((state) => state.user)
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const visualEffectsEnabled = useVisualEffectsEnabled()
   const destination = safeDestination(searchParams.get('next'))
 
   useEffect(() => {
@@ -48,7 +54,11 @@ export function AuthLoadingPage() {
         }}
       />
       <section className='relative z-10 flex w-full max-w-sm flex-col items-center gap-6 text-center'>
-        <HolographicCard />
+        {visualEffectsEnabled && (
+          <Suspense fallback={null}>
+            <HolographicCard />
+          </Suspense>
+        )}
         <LoaderCircle
           aria-label='Carregando dados'
           className='size-6 animate-spin text-highlight'

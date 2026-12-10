@@ -53,7 +53,7 @@ describe('AuthLoadingPage', () => {
 
     expect(screen.getByText('Aguarde um momento, estamos carregando seus dados...')).toBeTruthy()
 
-    act(() => vi.advanceTimersByTime(800))
+    act(() => vi.advanceTimersByTime(2000))
 
     expect(screen.getByText('Projetos')).toBeTruthy()
   })
@@ -61,7 +61,7 @@ describe('AuthLoadingPage', () => {
   it('falls back to home for a missing or unsafe destination', () => {
     renderLoadingPage(`${appRoutes.authLoading}?next=${encodeURIComponent('//external.example')}`)
 
-    act(() => vi.advanceTimersByTime(800))
+    act(() => vi.advanceTimersByTime(2000))
 
     expect(screen.getByText('Início')).toBeTruthy()
   })
@@ -69,7 +69,7 @@ describe('AuthLoadingPage', () => {
   it('falls back to home when the destination is the loading route itself', () => {
     renderLoadingPage(`${appRoutes.authLoading}?next=${encodeURIComponent(appRoutes.authLoading)}`)
 
-    act(() => vi.advanceTimersByTime(800))
+    act(() => vi.advanceTimersByTime(2000))
 
     expect(screen.getByText('Início')).toBeTruthy()
   })

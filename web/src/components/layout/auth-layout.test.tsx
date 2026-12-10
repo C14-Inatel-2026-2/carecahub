@@ -110,7 +110,7 @@ describe('AuthLayout', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     await act(async () => session.resolve(Response.json(student)))
 
-    await screen.findByRole('dialog', { name: 'Conectar GitHub' })
+    await screen.findByRole('dialog', { name: 'Vincular conta do GitHub' })
     fireEvent.click(screen.getByRole('button', { name: 'Agora não' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     fireEvent.click(screen.getByRole('link', { name: 'Página interna' }))

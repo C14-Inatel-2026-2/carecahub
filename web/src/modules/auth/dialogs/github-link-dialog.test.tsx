@@ -26,12 +26,12 @@ describe('GitHubLinkDialog', () => {
 
     render(<GitHubLinkDialog open onOpenChange={vi.fn()} />)
 
-    expect(screen.getByRole('dialog', { name: 'Conectar GitHub' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Vincular conta do GitHub' })).toBeTruthy()
     expect(screen.getByText(/confirmar a autoria/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Agora não' })).toBeTruthy()
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Conectar GitHub' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Vincular GitHub' }))
     })
     vi.unstubAllGlobals()
 
