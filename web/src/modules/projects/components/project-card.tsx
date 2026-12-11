@@ -30,7 +30,13 @@ import type { Project } from '@/types/project'
 import { GroupBadge, ProjectBadge } from './project-badge'
 import { ProjectThumbnail, projectAccentStyle } from './project-thumbnail'
 
-export function ProjectCard({ group, project }: { group: Group; project: Project }) {
+interface ProjectCardProps {
+  group: Group
+  project: Project
+  showRepos?: boolean
+}
+
+export function ProjectCard({ group, project, showRepos = true }: ProjectCardProps) {
   const hasRepositories = project.repositories.length > 0
 
   return (
@@ -78,7 +84,7 @@ export function ProjectCard({ group, project }: { group: Group; project: Project
         </div>
       </dl>
 
-      {hasRepositories && project.repositoryType === 'monorepo' && (
+      {showRepos && hasRepositories && project.repositoryType === 'monorepo' && (
         <a
           href={project.repositories[0].url}
           target='_blank'
@@ -90,7 +96,7 @@ export function ProjectCard({ group, project }: { group: Group; project: Project
         </a>
       )}
 
-      {hasRepositories && project.repositoryType === 'multirepo' && (
+      {showRepos && hasRepositories && project.repositoryType === 'multirepo' && (
         <DropdownMenu>
           <DropdownMenuTrigger className='group flex w-full cursor-pointer items-center justify-between rounded-md border border-border px-3 py-2 text-sm font-medium mt-2 mb-2'>
             <div className='flex flex-row gap-3 items-center justify-start'>

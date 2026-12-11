@@ -120,7 +120,7 @@ export function MyProjectPage() {
               {group.project ? (
                 <div className='flex flex-col md:flex-row gap-5'>
                   <div className='max-w-xl'>
-                    <ProjectCard group={group} project={group.project} />
+                    <ProjectCard showRepos={false} group={group} project={group.project} />
                   </div>
                   <div className='h-fit w-full rounded-lg border bg-card p-5'>
                     <div className='flex flex-wrap items-center justify-between gap-3'>

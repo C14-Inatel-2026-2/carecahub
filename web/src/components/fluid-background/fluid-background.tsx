@@ -1,48 +1,45 @@
-import type { CSSProperties, ReactNode } from "react";
-import { useEffect, useRef } from "react";
-import { FLUID_BACKGROUND_CONFIG as C } from "./fluid-background.config";
-import { mountFluid } from "./fluid-background.engine";
-import "./fluid-background.css";
+import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useRef } from 'react'
+import { FLUID_BACKGROUND_CONFIG as C } from './fluid-background.config'
+import { mountFluid } from './fluid-background.engine'
+import './fluid-background.css'
 
 export interface FluidBackgroundProps {
-  children?: ReactNode;
-  className?: string;
-  mode?: "section" | "viewport";
-  interactive?: boolean;
-  style?: CSSProperties;
+  children?: ReactNode
+  className?: string
+  mode?: 'section' | 'viewport'
+  interactive?: boolean
+  style?: CSSProperties
 }
 
 export function FluidBackground({
   children,
-  className = "",
-  mode = "section",
+  className = '',
+  mode = 'section',
   interactive = true,
   style,
 }: FluidBackgroundProps) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    if (!canvas.current) return;
-    return mountFluid(canvas.current, interactive);
-  }, [interactive]);
+    if (!canvas.current) return
+    return mountFluid(canvas.current, interactive)
+  }, [interactive])
   const variables = {
-    "--fluid-dark-bg": C.background,
-    "--fluid-light-bg": C.lightBackground,
-    "--fluid-opacity": C.opacity,
-    "--fluid-overlay": C.overlayOpacity,
-    "--fluid-color-a": C.colors[0],
-    "--fluid-color-b": C.colors[1],
+    '--fluid-dark-bg': C.background,
+    '--fluid-light-bg': C.lightBackground,
+    '--fluid-opacity': C.opacity,
+    '--fluid-overlay': C.overlayOpacity,
+    '--fluid-color-a': C.colors[0],
+    '--fluid-color-b': C.colors[1],
     ...style,
-  } as CSSProperties;
+  } as CSSProperties
   return (
-    <div
-      className={`ch-fluid ch-fluid--${mode} ${className}`}
-      style={variables}
-    >
-      <div className="ch-fluid__background" aria-hidden="true">
-        <canvas className="ch-fluid__canvas" ref={canvas} />
-        <div className="ch-fluid__overlay" />
+    <div className={`ch-fluid ch-fluid--${mode} ${className}`} style={variables}>
+      <div className='ch-fluid__background' aria-hidden='true'>
+        <canvas className='ch-fluid__canvas' ref={canvas} />
+        <div className='ch-fluid__overlay' />
       </div>
-      <div className="ch-fluid__content">{children}</div>
+      <div className='ch-fluid__content'>{children}</div>
     </div>
-  );
+  )
 }

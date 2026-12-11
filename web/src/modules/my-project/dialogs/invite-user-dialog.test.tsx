@@ -29,6 +29,14 @@ describe('InviteUserDialog', () => {
     expect(html).toContain('Convidar integrante')
   })
 
+  it('fades the invitation border more slowly while active', () => {
+    const html = renderToStaticMarkup(<InviteUserCard />)
+
+    expect(html).toContain('transition-[border-color,transform]')
+    expect(html).toContain('active:border-transparent')
+    expect(html).toContain('active:duration-400')
+  })
+
   it('renders the dialog guidance and search control', () => {
     const html = renderToStaticMarkup(
       <Dialog open>
