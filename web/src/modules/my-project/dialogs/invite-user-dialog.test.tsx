@@ -32,9 +32,9 @@ describe('InviteUserDialog', () => {
   it('fades the invitation border more slowly while active', () => {
     const html = renderToStaticMarkup(<InviteUserCard />)
 
-    expect(html).toContain('transition-[border-color,transform]')
+    expect(html).toContain('transition-[border-color,translate,filter]')
     expect(html).toContain('active:border-transparent')
-    expect(html).toContain('active:duration-400')
+    expect(html).toContain('active:duration-300')
   })
 
   it('renders the dialog guidance and search control', () => {

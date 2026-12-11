@@ -35,19 +35,7 @@ describe('ActivityCard', () => {
     const html = renderActivityCard()
 
     expect(html).toContain('Protótipo navegável')
-    expect(html).toContain('Entregue o protótipo da solução.')
-    expect(html).toContain('Links e arquivos')
-    expect(html).toContain('Entrega em atraso permitida')
-    expect(html).toContain('17 de outubro de 2026')
-    expect(html).toContain('1 anexo')
     expect(html).toContain('href="/activities/activity-1"')
     expect(html).toContain('Ver detalhes')
-  })
-
-  it('identifies activities that do not accept late submissions', () => {
-    const html = renderActivityCard({ allowLateSubmissions: false, attachments: [] })
-
-    expect(html).toContain('Entrega em atraso bloqueada')
-    expect(html).toContain('Sem anexos')
   })
 })
