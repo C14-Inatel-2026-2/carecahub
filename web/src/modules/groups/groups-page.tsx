@@ -5,10 +5,10 @@ import { writer } from '@/api/writer'
 import { Input } from '@/components/ui/input'
 import { useDebounce } from '@/lib/use-debounce'
 import { isMockAPIEnabled } from '@/mocks/config'
+import { GroupCard } from '@/modules/projects/components/project-card'
 import { useUser } from '@/stores/use-user'
 import type { Group } from '@/types/group'
 import { GroupsSkeleton } from './components/groups-skeleton'
-import { GroupCard } from './group-card'
 import { canPromoteGroupLeader } from './group-permissions'
 
 export function GroupsPage() {

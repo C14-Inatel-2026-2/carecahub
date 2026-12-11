@@ -14,7 +14,6 @@ export function MyProjectSkeleton() {
             <Skeleton key={index} className='h-30 w-full' />
           ))}
         </div>
-        <Skeleton className='h-10 w-30 mt-8' />
         <Skeleton className='h-120 w-140 mt-4' />
       </div>
     </section>

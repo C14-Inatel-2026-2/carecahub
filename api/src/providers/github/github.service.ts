@@ -4,11 +4,13 @@ import type { EitherResponse } from '@/infra/http.types'
 import { env } from '@/providers/config/env'
 import { CustomLogger } from '@/providers/logger/custom-logger.service'
 import type {
+  GitHubInstalledRepository,
   GitHubUserDetails,
   RepositoryBranchDetails,
   RepositoryContributor,
   RepositoryDetails,
 } from './github.types'
+import { GitHubAppService, githubApiHeaders, preserveGitHubId } from './github-app.service'
 
 type GitHubBranch = {
   name: string
@@ -43,24 +45,34 @@ type GitHubOpenGraphImageResponse = {
 
 @Injectable()
 export class GitHubService {
-  private readonly axios: AxiosInstance
+  private readonly publicClient = axios.create({
+    baseURL: env.GITHUB_BASE_URL,
+    headers: githubApiHeaders,
+    timeout: env.GITHUB_TIMEOUT,
+  })
 
-  constructor(private readonly logger: CustomLogger) {
-    this.axios = axios.create({
+  constructor(
+    private readonly logger: CustomLogger,
+    private readonly gitHubAppService: GitHubAppService,
+  ) {}
+
+  private async createInstallationClient(): Promise<AxiosInstance> {
+    const token = await this.gitHubAppService.getInstallationToken()
+    return axios.create({
       baseURL: env.GITHUB_BASE_URL,
-      headers: {
-        Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-        'X-GitHub-Api-Version': '2026-03-10',
-      },
+      headers: { ...githubApiHeaders, Authorization: `Bearer ${token}` },
       timeout: env.GITHUB_TIMEOUT,
+      sensitiveHeaders: ['Authorization'],
     })
   }
 
   async getUserDetails(username: string): Promise<GitHubUserDetails | null> {
     try {
       this.logger.info(`GET GitHub user details: ${username}`)
-      const response = await this.axios.get<GitHubUserResponse>(
+      const client = env.GITHUB_APP_ENABLED
+        ? await this.createInstallationClient()
+        : this.publicClient
+      const response = await client.get<GitHubUserResponse>(
         `/users/${encodeURIComponent(username)}`,
       )
 
@@ -72,11 +84,42 @@ export class GitHubService {
         createdAt: response.data.created_at,
         publicRepos: response.data.public_repos,
       }
-    } catch (error) {
-      this.logger.error(
-        `Failed to get GitHub user details: ${error instanceof Error ? error.message : String(error)}`,
-      )
+    } catch {
+      this.logger.error('Failed to get GitHub user details')
       return null
+    }
+  }
+
+  async getInstalledRepository(repositoryUrl: string): Promise<GitHubInstalledRepository | null> {
+    try {
+      return await this.lookupInstalledRepository(repositoryUrl)
+    } catch {
+      this.logger.error('Failed to get installed GitHub repository')
+      return null
+    }
+  }
+
+  getInstalledRepositoryStrict(repositoryUrl: string): Promise<GitHubInstalledRepository | null> {
+    return this.lookupInstalledRepository(repositoryUrl)
+  }
+
+  private async lookupInstalledRepository(
+    repositoryUrl: string,
+  ): Promise<GitHubInstalledRepository | null> {
+    try {
+      const { owner, repository } = this.parseRepositoryUrl(repositoryUrl)
+      if (!(await this.gitHubAppService.isRepositoryInstalled(owner, repository))) return null
+      const client = await this.createInstallationClient()
+      const { data } = await client.get<GitHubInstalledRepository>(
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`,
+        { parseReviver: preserveGitHubId },
+      )
+      if (typeof data.id !== 'string' || !/^[1-9]\d*$/.test(data.id)) {
+        throw new Error('Missing GitHub repository ID')
+      }
+      return { id: data.id }
+    } catch {
+      throw new Error('Failed to get installed GitHub repository')
     }
   }
 
@@ -84,11 +127,11 @@ export class GitHubService {
     try {
       const { owner, repository } = this.parseRepositoryUrl(repositoryUrl)
       this.logger.info(`GET GitHub repository details: ${owner}/${repository}`)
-      const response = await this.axios.get<RepositoryDetails>(
-        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`,
-      )
+      const client = await this.createInstallationClient()
       const repositoryPath = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`
-      const repositoryBranches = await this.getBranches(repositoryPath)
+      const { data } =
+        await client.get<Omit<RepositoryDetails, 'branches' | 'commitCount'>>(repositoryPath)
+      const repositoryBranches = await this.getBranches(client, repositoryPath)
       const branches: RepositoryBranchDetails[] = []
       for (let index = 0; index < repositoryBranches.length; index += 5) {
         const batch = repositoryBranches.slice(index, index + 5)
@@ -97,8 +140,8 @@ export class GitHubService {
             async (branch): Promise<RepositoryBranchDetails> => ({
               name: branch.name,
               protected: branch.protected,
-              default: branch.name === response.data.default_branch,
-              commitCount: await this.getCommitCount(repositoryPath, branch.name),
+              default: branch.name === data.default_branch,
+              commitCount: await this.getCommitCount(client, repositoryPath, branch.name),
             }),
           ),
         )
@@ -108,7 +151,30 @@ export class GitHubService {
 
       return {
         success: true,
-        ...response.data,
+        id: data.id,
+        node_id: data.node_id,
+        name: data.name,
+        full_name: data.full_name,
+        private: data.private,
+        html_url: data.html_url,
+        description: data.description,
+        fork: data.fork,
+        url: data.url,
+        created_at: data.created_at,
+        updated_at: data.updated_at,
+        pushed_at: data.pushed_at,
+        homepage: data.homepage,
+        size: data.size,
+        stargazers_count: data.stargazers_count,
+        watchers_count: data.watchers_count,
+        language: data.language,
+        forks_count: data.forks_count,
+        open_issues_count: data.open_issues_count,
+        default_branch: data.default_branch,
+        topics: data.topics,
+        visibility: data.visibility,
+        archived: data.archived,
+        disabled: data.disabled,
         commitCount: defaultBranch?.commitCount ?? 0,
         branches,
       }
@@ -116,9 +182,7 @@ export class GitHubService {
       const status = axios.isAxiosError(error) ? error.response?.status : undefined
       const isNotFound = status === 404
 
-      this.logger.error(
-        `Failed to get GitHub repository details: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      this.logger.error('Failed to get GitHub repository details')
 
       return {
         success: false,
@@ -135,7 +199,8 @@ export class GitHubService {
     try {
       const { owner, repository } = this.parseRepositoryUrl(repositoryUrl)
       this.logger.info(`GET GitHub repository social preview: ${owner}/${repository}`)
-      const response = await this.axios.post<GitHubOpenGraphImageResponse>('/graphql', {
+      const client = await this.createInstallationClient()
+      const response = await client.post<GitHubOpenGraphImageResponse>('/graphql', {
         query: `
           query RepositoryOpenGraphImage($owner: String!, $name: String!) {
             repository(owner: $owner, name: $name) {
@@ -147,10 +212,8 @@ export class GitHubService {
       })
 
       return response.data.data?.repository?.openGraphImageUrl ?? null
-    } catch (error) {
-      this.logger.error(
-        `Failed to get GitHub repository social preview: ${error instanceof Error ? error.message : String(error)}`,
-      )
+    } catch {
+      this.logger.error('Failed to get GitHub repository social preview')
       return null
     }
   }
@@ -158,35 +221,46 @@ export class GitHubService {
   async getRepositoryContributors(repositoryUrl: string): Promise<RepositoryContributor[]> {
     try {
       const { owner, repository } = this.parseRepositoryUrl(repositoryUrl)
-      const response = await this.axios.get<GitHubContributorStats[]>(
+      const client = await this.createInstallationClient()
+      const response = await client.get<GitHubContributorStats[]>(
         `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/stats/contributors`,
       )
       return response.data.flatMap((contributor) =>
         contributor.author ? [{ login: contributor.author.login, commits: contributor.total }] : [],
       )
-    } catch (error) {
-      this.logger.error(
-        `Failed to get repository contributors: ${error instanceof Error ? error.message : String(error)}`,
-      )
+    } catch {
+      this.logger.error('Failed to get repository contributors')
       return []
     }
   }
 
-  private async getBranches(repositoryPath: string): Promise<GitHubBranch[]> {
+  private async getBranches(
+    client: AxiosInstance,
+    repositoryPath: string,
+  ): Promise<GitHubBranch[]> {
     const branches: GitHubBranch[] = []
     let pageUrl: string | undefined = `${repositoryPath}/branches?per_page=100`
 
+    const apiOrigin = new URL(env.GITHUB_BASE_URL).origin
+
     while (pageUrl) {
-      const response = await this.axios.get<GitHubBranch[]>(pageUrl)
+      const response = await client.get<GitHubBranch[]>(pageUrl)
       branches.push(...response.data)
       pageUrl = this.getLinkUrl(response.headers.link, 'next')
+      if (pageUrl && new URL(pageUrl, env.GITHUB_BASE_URL).origin !== apiOrigin) {
+        throw new Error('Invalid GitHub pagination link')
+      }
     }
 
     return branches
   }
 
-  private async getCommitCount(repositoryPath: string, branch: string): Promise<number> {
-    const response = await this.axios.get<GitHubCommit[]>(
+  private async getCommitCount(
+    client: AxiosInstance,
+    repositoryPath: string,
+    branch: string,
+  ): Promise<number> {
+    const response = await client.get<GitHubCommit[]>(
       `${repositoryPath}/commits?sha=${encodeURIComponent(branch)}&per_page=1`,
     )
     const lastPage = this.getLinkPage(response.headers.link, 'last')

@@ -8,7 +8,7 @@ import {
   users,
 } from '@db'
 import { Injectable } from '@nestjs/common'
-import { and, asc, count, desc, eq, ilike, isNull, ne } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, isNull, ne, sql } from 'drizzle-orm'
 import { userPublicColumns } from '@/drizzle/schema/entities'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { GitHubService } from '@/providers/github/github.service'
@@ -292,10 +292,17 @@ export class ProjectService implements IProjectService {
       return { ok: false, errKey: ErrKeys.forbidden }
     }
 
-    await this.database.db
-      .update(projects)
-      .set({ deletedAt: new Date(), updatedAt: new Date() })
-      .where(eq(projects.id, id))
+    const now = new Date()
+    await this.database.db.transaction(async (tx) => {
+      await tx
+        .update(projects)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(and(eq(projects.id, id), isNull(projects.deletedAt)))
+      await tx
+        .update(repositories)
+        .set({ githubRepositoryId: null, updatedAt: now })
+        .where(and(eq(repositories.projectId, id), isNull(repositories.deletedAt)))
+    })
     this.logger.log(`Project ${id} removed`)
     return { ok: true }
   }
@@ -418,6 +425,7 @@ export class ProjectService implements IProjectService {
         .select({
           id: repositories.id,
           url: repositories.url,
+          githubIntegrated: sql<boolean>`${repositories.githubRepositoryId} is not null`,
           ownerId: repositories.ownerId,
           projectId: repositories.projectId,
           createdAt: repositories.createdAt,

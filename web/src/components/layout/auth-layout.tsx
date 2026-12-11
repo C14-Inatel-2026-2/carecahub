@@ -9,6 +9,7 @@ import { UserAccountMenu } from '@/components/layout/user-account-menu'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { isMockAPIEnabled } from '@/mocks/config'
+import { GitHubLinkDialog } from '@/modules/auth/dialogs/github-link-dialog'
 import { type AppRoute, appRoutes } from '@/router/routes'
 import { useUser } from '@/stores/use-user'
 import type { UserRole } from '@/types/user'
@@ -40,6 +41,7 @@ export const pagesByRole: Record<UserRole, AppRoute[]> = {
     appRoutes.projects,
     appRoutes.groups,
     appRoutes.classrooms,
+    appRoutes.githubIntegration,
   ],
   teacher: [
     ...commonPages,
@@ -48,6 +50,7 @@ export const pagesByRole: Record<UserRole, AppRoute[]> = {
     appRoutes.projects,
     appRoutes.groups,
     appRoutes.classrooms,
+    appRoutes.githubIntegration,
   ],
   mentor: [
     ...commonPages,
@@ -55,6 +58,7 @@ export const pagesByRole: Record<UserRole, AppRoute[]> = {
     appRoutes.projects,
     appRoutes.groups,
     appRoutes.classrooms,
+    appRoutes.githubIntegration,
   ],
   student: [...commonPages, appRoutes.myProject, appRoutes.createMyProject],
 }
@@ -76,16 +80,34 @@ export function AuthLayout() {
   const { pathname } = useLocation()
   const contentPanelRef = useRef<HTMLDivElement>(null)
   const [showScrollFade, setShowScrollFade] = useState(false)
+  const [githubPromptUserId, setGithubPromptUserId] = useState<string>()
   const { unreadCount } = useList({
     endpoint: '/notifications',
     params: { skip: 0, take: 100 },
-    disabled: isMockAPIEnabled || !user?.id,
+    disabled: isMockAPIEnabled,
   })
   const { data: currentUser } = useGet('/users/:id', user?.id)
   const avatarUrl = currentUser?.gitHubDetails?.avatarUrl
 
   useEffect(() => {
-    void loadUser()
+    let active = true
+
+    void loadUser().then(() => {
+      const { user: loadedUser } = useUser.getState()
+      if (
+        active &&
+        !isMockAPIEnabled &&
+        loadedUser?.role === 'student' &&
+        loadedUser.githubAppEnabled &&
+        loadedUser.githubConnected === false
+      ) {
+        setGithubPromptUserId(loadedUser.id)
+      }
+    })
+
+    return () => {
+      active = false
+    }
   }, [loadUser])
 
   const isAllowedPage = isAllowedPathForRole(pathname, user?.role || 'student')
@@ -134,6 +156,18 @@ export function AuthLayout() {
 
   return (
     <SidebarProvider style={{ '--sidebar-width': '19rem' } as CSSProperties}>
+      {user.id === githubPromptUserId &&
+        user.role === 'student' &&
+        user.githubAppEnabled &&
+        user.githubConnected === false &&
+        pathname.replace(/\/+$/, '') !== appRoutes.profile && (
+          <GitHubLinkDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setGithubPromptUserId(undefined)
+            }}
+          />
+        )}
       <AppSidebar user={user} avatarUrl={avatarUrl} />
       <SidebarInset className='flex h-svh min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background p-2 md:pl-0'>
         <header
@@ -179,40 +213,16 @@ export function AuthLayout() {
         </header>
         <div
           data-slot='app-content-panel'
-          className="
-            scrollbar-custom
-            relative isolate mt-2 flex min-h-0 flex-1 flex-col
-            overflow-hidden rounded-lg bg-sidebar
-            text-sidebar-foreground shadow-sm
-            ring-1 ring-sidebar-border md:mt-0
-
-            before:pointer-events-none
-            before:absolute
-            before:-z-20
-            before:bottom-0
-            before:right-0
-            before:h-[110%]
-            before:w-[100%]
-            before:translate-x-[45%]
-            before:translate-y-[45%]
-            before:rounded-full
-            before:bg-[var(--highlight)]
-            before:opacity-30
-            before:blur-[220px]
-            before:content-['']
-            after:pointer-events-none-
-            after:absolute
-            after:-z-10
-            after:inset-0
-            after:rounded-[inherit]
-            after:opacity-[0.045]
-            after:content-['']
-          "
+          className='relative mt-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-sidebar text-sidebar-foreground shadow-sm ring-1 ring-sidebar-border md:mt-0'
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at bottom right, color-mix(in srgb, var(--highlight) 25%, transparent), transparent 70%)',
+          }}
         >
           <div
             ref={contentPanelRef}
             data-slot='app-content-scroll-viewport'
-            className='flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto scrollbar-custom'
+            className='flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto'
           >
             <Outlet />
           </div>

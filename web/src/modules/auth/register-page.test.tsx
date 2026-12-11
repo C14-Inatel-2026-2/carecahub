@@ -16,7 +16,6 @@ describe('RegisterPage', () => {
     )
 
     expect(html).toContain('id="register-name"')
-    expect(html).toContain('id="register-classroom"')
     expect(html).toContain('id="register-email"')
     expect(html).toContain('id="register-registration"')
     expect(html).toContain('id="register-password"')

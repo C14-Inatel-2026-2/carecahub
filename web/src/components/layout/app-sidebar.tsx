@@ -15,6 +15,7 @@ import {
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useList } from '@/api'
+import { GitHubIcon } from '@/components/icons/github-icon'
 import { Button } from '@/components/ui/button'
 import {
   Sidebar,
@@ -201,6 +202,19 @@ export function AppSidebar({ user, avatarUrl }: { user: LoggedUser; avatarUrl?: 
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}
+          {pagesByRole[user.role].includes(appRoutes.githubIntegration) && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={location.pathname === appRoutes.githubIntegration}
+                tooltip='Integração GitHub'
+                className='h-12 px-2.5 font-normal text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:bg-sidebar-accent/70 data-active:font-normal data-active:text-sidebar-accent-foreground [&>svg]:text-icon-muted data-active:[&>svg]:text-icon-accent [&_svg]:size-6 group-data-[collapsible=icon]:h-12! group-data-[collapsible=icon]:w-10!'
+                render={<Link to={appRoutes.githubIntegration} />}
+              >
+                <GitHubIcon />
+                <span>Integração GitHub</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={location.pathname === appRoutes.notifications}
@@ -218,7 +232,7 @@ export function AppSidebar({ user, avatarUrl }: { user: LoggedUser; avatarUrl?: 
       {!isMobile && (
         <>
           <SidebarSeparator className='w-[15.3rem]! mx-auto group-data-[collapsible=icon]:w-12!' />
-          <SidebarFooter className='px-4 pt-3 pb-2 group-data-[collapsible=icon]:px-1 overflow-hidden'>
+          <SidebarFooter className='px-4 pt-3 pb-2 group-data-[collapsible=icon]:px-1'>
             <div className='flex flex-wrap items-center justify-start gap-2 py-2 text-sm group-data-[collapsible=icon]:justify-center'>
               <UserAccountMenu
                 user={user}
@@ -229,7 +243,7 @@ export function AppSidebar({ user, avatarUrl }: { user: LoggedUser; avatarUrl?: 
                     size='xl'
                     aria-label='Abrir menu da conta'
                     variant='ghost'
-                    className='w-full justify-start overflow-hidden font-normal group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:justify-center! group-data-[collapsible=icon]:p-0!'
+                    className='font-normal group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:p-0!'
                   >
                     {avatarUrl ? (
                       <img
@@ -240,13 +254,11 @@ export function AppSidebar({ user, avatarUrl }: { user: LoggedUser; avatarUrl?: 
                     ) : (
                       <CircleUserRound className='size-8 text-highlight-soft-foreground' />
                     )}
-                    <div className='hidden min-w-0 flex-1 flex-col items-start gap-1 leading-tight sm:flex group-data-[collapsible=icon]:hidden!'>
+                    <div className='hidden flex-col items-start gap-1 leading-tight sm:flex group-data-[collapsible=icon]:hidden!'>
                       <span className='text-xs uppercase text-muted-foreground'>
                         {userRoleLabels[user.role]}
                       </span>
-                      <span className='w-full text-start truncate text-sm font-semibold'>
-                        {user.name}
-                      </span>
+                      <span className='text-sm font-semibold'>{user.name}</span>
                     </div>
                   </Button>
                 }

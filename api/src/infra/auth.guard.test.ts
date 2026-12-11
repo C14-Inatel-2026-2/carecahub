@@ -7,6 +7,7 @@ import { beforeEach, describe, it, vi } from 'vitest'
 import { AuthService } from '@/resources/auth/auth.service'
 import { headersDictionary } from '@/types'
 import { AuthGuard } from './auth.guard'
+import { IS_PUBLIC_KEY } from './public.decorator'
 
 describe('AuthGuard', () => {
   const payload = { userId: '1', role: 'admin', email: 'test@example.com' }
@@ -44,7 +45,7 @@ describe('AuthGuard', () => {
   }
 
   it('allows public routes without a token', async () => {
-    getAllAndOverride = vi.fn(() => true)
+    getAllAndOverride = vi.fn((key: string) => key === IS_PUBLIC_KEY)
     guard = new AuthGuard(
       { verifyAsync } as unknown as JwtService,
       { refresh, clearTokenCookies, setResponseWithTokens } as unknown as AuthService,

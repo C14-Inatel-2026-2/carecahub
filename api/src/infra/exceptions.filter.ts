@@ -4,6 +4,7 @@ import { CorrelationIdService } from '@/providers/correlation-id'
 import { CustomLogger } from '@/providers/logger/custom-logger.service'
 import { LoggerFactory } from '@/providers/logger/logger-factory.service'
 import { ErrKeys } from '@/types'
+import { GITHUB_CALLBACK_PATH, isGithubCallbackRequest } from './github-callback-path'
 
 export interface CustomException {
   response?: {
@@ -53,15 +54,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const statusCode =
       exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR
 
-    const exceptionResponse = (exception as CustomException)?.response
+    const isGithubCallback = isGithubCallbackRequest(request)
+    const exceptionResponse = isGithubCallback
+      ? undefined
+      : (exception as CustomException)?.response
 
     const isServerError = statusCode >= 500
     const backupErrKey = statusCode > 499 ? ErrKeys.internalServerError : ErrKeys.badRequest
 
+    const path = isGithubCallback ? GITHUB_CALLBACK_PATH : request.url
+
     const summary = {
       statusCode,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path,
       correlationId,
       errKey: exceptionResponse?.errKey || backupErrKey,
       message: exceptionResponse?.message || 'Internal server error',
@@ -71,22 +77,26 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const serverErrorSummary = {
       statusCode,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path,
       correlationId,
       errKey: ErrKeys.internalServerError,
       message: 'Internal server error',
       friendlyMessage: 'Tente novamente mais tarde',
     }
 
-    const exceptionDetails =
-      exception instanceof Error
-        ? { name: exception.name, message: exception.message, stack: exception.stack }
-        : exception
+    if (isGithubCallback) {
+      this.logger.error({ summary: JSON.stringify(summary) })
+    } else {
+      const exceptionDetails =
+        exception instanceof Error
+          ? { name: exception.name, message: exception.message, stack: exception.stack }
+          : exception
 
-    this.logger.error({
-      exception: JSON.stringify(exceptionDetails),
-      summary: JSON.stringify(summary),
-    })
+      this.logger.error({
+        exception: JSON.stringify(exceptionDetails),
+        summary: JSON.stringify(summary),
+      })
+    }
 
     response.status(statusCode).json(isServerError ? serverErrorSummary : summary)
   }

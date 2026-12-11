@@ -4,6 +4,7 @@ import { Observable } from 'rxjs'
 import { tap } from 'rxjs/operators'
 import { CustomLogger } from '@/providers/logger/custom-logger.service'
 import { LoggerFactory } from '@/providers/logger/logger-factory.service'
+import { GITHUB_CALLBACK_PATH, isGithubCallbackRequest } from './github-callback-path'
 
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
@@ -14,7 +15,9 @@ export class LoggingInterceptor implements NestInterceptor {
   }
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<Response> {
-    const { method, url, user, headers } = context.switchToHttp().getRequest<Request>()
+    const request = context.switchToHttp().getRequest<Request>()
+    const { method, user, headers } = request
+    const url = isGithubCallbackRequest(request) ? GITHUB_CALLBACK_PATH : request.url
 
     this.logger.log(`Starting request "${method} ${url}"`)
 

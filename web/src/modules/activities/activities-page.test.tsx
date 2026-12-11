@@ -14,6 +14,9 @@ const student: LoggedUser = {
   name: 'Student',
   email: 'student@example.com',
   role: 'student',
+  githubName: null,
+  githubConnected: false,
+  githubAppEnabled: false,
 }
 
 function activity(overrides: Partial<Activity>): Activity {
@@ -46,9 +49,7 @@ function renderPage(user: LoggedUser, activities: Activity[]) {
     <SWRConfig
       value={{
         provider: () => new Map(),
-        fallback: {
-          [key]: { totalCount: activities.length, data: activities },
-        },
+        fallback: { [key]: { totalCount: activities.length, data: activities } },
         revalidateIfStale: false,
         revalidateOnFocus: false,
       }}
@@ -78,22 +79,10 @@ describe('ActivitiesPage', () => {
         id: 'submitted',
         title: 'Relatório entregue',
         dueAt: '2026-11-20T12:00:00.000Z',
-        submission: {
-          id: 'submission-1',
-          submittedAt: '2026-11-21T12:00:00.000Z',
-          isLate: true,
-        },
+        submission: { id: 'submission-1', submittedAt: '2026-11-21T12:00:00.000Z', isLate: true },
       }),
-      activity({
-        id: 'overdue',
-        title: 'Atividade atrasada',
-        dueAt: '2026-11-21T12:00:00.000Z',
-      }),
-      activity({
-        id: 'todo',
-        title: 'Próxima atividade',
-        dueAt: '2026-12-25T12:00:00.000Z',
-      }),
+      activity({ id: 'overdue', title: 'Atividade atrasada', dueAt: '2026-11-21T12:00:00.000Z' }),
+      activity({ id: 'todo', title: 'Próxima atividade', dueAt: '2026-12-25T12:00:00.000Z' }),
     ])
 
     expect(screen.getByRole('tab', { name: 'A fazer' })).toBeTruthy()

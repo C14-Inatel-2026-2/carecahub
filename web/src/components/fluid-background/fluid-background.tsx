@@ -1,13 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
-import { FLUID_CONFIG as C } from './fluid.config'
-import { mountFluid } from './fluid-engine'
-import './FluidBackground.css'
+import { FLUID_BACKGROUND_CONFIG as C } from './fluid-background.config'
+import { mountFluid } from './fluid-background.engine'
+import './fluid-background.css'
 
 export interface FluidBackgroundProps {
   children?: ReactNode
   className?: string
-  /** section fills its wrapper; viewport fills the browser window. */
   mode?: 'section' | 'viewport'
   interactive?: boolean
   style?: CSSProperties

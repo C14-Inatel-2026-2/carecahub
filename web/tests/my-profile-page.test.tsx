@@ -12,6 +12,7 @@ vi.mock('swr', () => ({ default: mocks.useSWR }))
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mocks.navigate,
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
 }))
 
 vi.mock('@/stores/use-user', () => ({

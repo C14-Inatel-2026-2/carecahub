@@ -15,6 +15,7 @@ import type {
   TwoFactorAuthRequest,
 } from '@/types/auth'
 import type { Classroom } from '@/types/classroom'
+import type { GitHubRepositorySyncResult } from '@/types/github-integration'
 import type { CreateGroupRequest, Group, PromoteLeaderRequest } from '@/types/group'
 import type {
   CreateGroupInviteRequest,
@@ -43,10 +44,7 @@ import type { CreateUserRequest, UpdateUserRequest, User } from '@/types/user'
  * To add a new endpoint, just add one entry here. That's it.
  */
 export type WriterMap = {
-  'POST /classrooms': {
-    body: { name: string; semester: string }
-    response: Classroom
-  }
+  'POST /classrooms': { body: { name: string; semester: string }; response: Classroom }
   'PATCH /classrooms/:id/archive': { body: void; response: Classroom }
   'POST /files/private': {
     body: FormData
@@ -57,6 +55,10 @@ export type WriterMap = {
       size: number
       isPublic: boolean
     }
+  }
+  'POST /github/integration/repositories/sync': {
+    body: void
+    response: { data: GitHubRepositorySyncResult[] }
   }
   'POST /activities': { body: ActivityFormRequest; response: Activity }
   'PATCH /activities/:id': {
@@ -112,6 +114,14 @@ export type WriterMap = {
   'POST /auth/reset-password': {
     body: { token: string; password: string }
     response: { message: string }
+  }
+  'POST /auth/github/link': {
+    body: void
+    response: { ticket: string; bootstrapUrl: string }
+  }
+  'DELETE /auth/github/link': {
+    body: void
+    response: { ok: true }
   }
   'POST /auth/change-password': {
     body: { oldPassword: string; newPassword: string }

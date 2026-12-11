@@ -15,6 +15,7 @@ export type RepositoryProjectSummary = {
 export type GetRepositoryDtoRecord = {
   id: string
   url: string
+  githubRepositoryId: bigint | null
   ownerId: string
   projectId: string
   owner: GetUserDtoRecord
@@ -27,6 +28,9 @@ export type GetRepositoryDtoRecord = {
 export class GetRepositoryDto extends BaseDto<GetRepositoryDto> {
   @ApiProperty()
   url: string
+
+  @ApiProperty()
+  githubIntegrated: boolean
 
   @ApiProperty()
   ownerId: string
@@ -50,6 +54,7 @@ export class GetRepositoryDto extends BaseDto<GetRepositoryDto> {
     return {
       id: repository.id,
       url: repository.url,
+      githubIntegrated: repository.githubRepositoryId !== null,
       ownerId: repository.ownerId,
       projectId: repository.projectId,
       owner: GetUserDto.toDto(repository.owner),

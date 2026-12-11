@@ -113,6 +113,27 @@
       "when": 1795704376610,
       "tag": "0015_classrooms",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795733067097,
+      "tag": "0016_futuristic_gorilla_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795735404813,
+      "tag": "0017_release_inactive_github_repository_ids",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796004367400,
+      "tag": "0018_github_installation_lifecycle",
+      "breakpoints": true
     }
   ]
 }

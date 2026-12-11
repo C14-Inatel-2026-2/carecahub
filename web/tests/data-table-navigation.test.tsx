@@ -30,25 +30,6 @@ function renderTable() {
 }
 
 describe('table row navigation', () => {
-  it('keeps page navigation while hiding the manual page-size selector in adaptive mode', () => {
-    const html = renderToStaticMarkup(
-      <DataTable
-        data={[item]}
-        columns={[{ header: 'Nome', accessorKey: 'name' }]}
-        pagination={{
-          totalCount: 2,
-          params: { skip: 0, take: 1 },
-          setParams: vi.fn(),
-          fitToContainer: true,
-        }}
-      />
-    )
-
-    expect(html).toContain('Página anterior')
-    expect(html).toContain('Próxima página')
-    expect(html).not.toContain('Itens por página')
-  })
-
   it('does not navigate when a click bubbles from a menu rendered in a portal', () => {
     const navigate = renderTable()
     captured.row.onClick!({

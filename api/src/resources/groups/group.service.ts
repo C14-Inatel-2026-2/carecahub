@@ -1,6 +1,6 @@
 import { groups, projects, repositories, users } from '@db'
 import { Injectable } from '@nestjs/common'
-import { and, asc, count, eq, ilike, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, count, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 import { userPublicColumns } from '@/drizzle/schema/entities'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { GitHubService } from '@/providers/github/github.service'
@@ -220,10 +220,25 @@ export class GroupService implements IGroupService {
       const now = new Date()
 
       if (remainingMembers.length === 0) {
-        await tx
+        const removedProjects = await tx
           .update(projects)
           .set({ deletedAt: now, updatedAt: now })
           .where(and(eq(projects.groupId, groupId), isNull(projects.deletedAt)))
+          .returning({ id: projects.id })
+        if (removedProjects.length > 0) {
+          await tx
+            .update(repositories)
+            .set({ githubRepositoryId: null, updatedAt: now })
+            .where(
+              and(
+                inArray(
+                  repositories.projectId,
+                  removedProjects.map(({ id }) => id),
+                ),
+                isNull(repositories.deletedAt),
+              ),
+            )
+        }
         await tx
           .update(groups)
           .set({ deletedAt: now, updatedAt: now })

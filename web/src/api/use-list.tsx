@@ -10,6 +10,7 @@ import type {
 } from '@/types/activity'
 import type { PaginateParams, PaginateResponse } from '@/types/api'
 import type { Classroom, ClassroomOption } from '@/types/classroom'
+import type { GitHubIntegrationStatus } from '@/types/github-integration'
 import type { GetGroupResponse } from '@/types/group'
 import type { Notification } from '@/types/notification'
 import type { GetProjectResponse, ProjectContribution } from '@/types/project'
@@ -51,6 +52,7 @@ type ResponseTypeMap = {
   '/classrooms': Classroom
   '/classrooms/:id': Classroom
   '/classrooms/registration-options': ClassroomOption[]
+  '/github/integration': GitHubIntegrationStatus
 }
 
 /**
@@ -75,9 +77,7 @@ export function useList<T extends UseListParams>({
   const userId = useUser((state) => state.user?.id)
   const swrKey: FetcherParams | null = disabled
     ? null
-    : userId
-      ? { url: `${endpoint}${buildQueryString(params)}`, userId }
-      : null
+    : { url: `${endpoint}${buildQueryString(params)}`, userId }
 
   const response = useSWR<PaginateResponse<ResponseTypeMap[T['endpoint']]>>(swrKey)
 

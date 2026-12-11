@@ -121,10 +121,7 @@ export function HomePage() {
       const date = formatDate(activity.dueAt)
       perDate.set(date, (perDate.get(date) ?? 0) + 1)
     }
-    return [...perDate].map(([label, activities]) => ({
-      label,
-      value: activities,
-    }))
+    return [...perDate].map(([label, activities]) => ({ label, value: activities }))
   }, [contributionSummary, isStudent, upcomingActivities])
 
   if (!user) return <Navigate to={appRoutes.login} />

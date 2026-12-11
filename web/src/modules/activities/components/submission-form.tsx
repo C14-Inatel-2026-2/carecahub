@@ -99,7 +99,7 @@ export function SubmissionForm({
         void submit()
       }}
     >
-      <h2 className='font-medium'>Enviar entrega</h2>
+      <h2 className='font-medium'>Adicionar entrega</h2>
       {needsLinks && (
         <div className='mt-4 grid gap-3'>
           <p className='text-sm font-medium'>Repositórios do projeto</p>

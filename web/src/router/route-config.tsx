@@ -4,13 +4,14 @@ import { ActivitiesPage } from '@/modules/activities/activities-page'
 import { ActivityComposerPage } from '@/modules/activities/activity-composer-page'
 import { ActivityDetailsPage } from '@/modules/activities/activity-details-page'
 import { ActivityGroupDeliveryPage } from '@/modules/activities/activity-group-delivery-page'
-import { AuthLoadingPage } from '@/modules/auth/auth-loading-page'
 import { LoginPage } from '@/modules/auth/login-page'
 import { RegisterPage } from '@/modules/auth/register-page'
 import { ClassroomDetailsPage } from '@/modules/classrooms/classroom-details-page'
 import { ClassroomsPage } from '@/modules/classrooms/classrooms-page'
+import { GitHubIntegrationPage } from '@/modules/github-integration/github-integration-page'
 import { GroupsPage } from '@/modules/groups/groups-page'
 import { HomePage } from '@/modules/home/home-page'
+import { LoadingPage } from '@/modules/loading/loading-page'
 import { MentorsPage } from '@/modules/mentors/mentors-page'
 import { MyProfilePage } from '@/modules/my-profile/my-profile-page'
 import { CreateProjectPage } from '@/modules/my-project/create-project-page'
@@ -26,7 +27,7 @@ import { appRoutes } from './routes'
 export const appRouterRoutes = [
   { path: appRoutes.login, Component: LoginPage },
   { path: appRoutes.register, Component: RegisterPage },
-  { path: appRoutes.authLoading, Component: AuthLoadingPage },
+  { path: appRoutes.loading, Component: LoadingPage },
   {
     Component: AuthLayout,
     children: [
@@ -76,6 +77,10 @@ export const appRouterRoutes = [
       {
         path: appRoutes.profile,
         children: [{ index: true, Component: MyProfilePage }],
+      },
+      {
+        path: appRoutes.githubIntegration,
+        children: [{ index: true, Component: GitHubIntegrationPage }],
       },
       {
         path: appRoutes.notifications,

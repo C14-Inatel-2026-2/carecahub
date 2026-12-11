@@ -1,13 +1,14 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { classrooms, users } from '@db'
 import { Injectable, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, DrizzleQueryError, eq, isNull } from 'drizzle-orm'
 import { CookieOptions, Request as ExpressRequest, Response } from 'express'
 import { CacheService } from '@/providers/cache/cache.service'
 import { CacheKey } from '@/providers/cache/cache.types'
 import { env } from '@/providers/config/env'
 import { DrizzleService } from '@/providers/database/drizzle.service'
+import { GitHubAppService } from '@/providers/github/github-app.service'
 import { CustomLogger } from '@/providers/logger/custom-logger.service'
 import { LoggerFactory } from '@/providers/logger/logger-factory.service'
 import { MailService } from '@/providers/mail/mail.service'
@@ -23,7 +24,14 @@ import {
   UserMetadata,
 } from '@/types'
 import { comparePassword, hashPassword } from '@/utils/password'
-import { IAuthService } from './auth.interface'
+import { isUniqueViolation } from '@/utils/query-violations'
+import {
+  type GitHubLinkBootstrapOutput,
+  type GitHubLinkCallbackResult,
+  type GitHubLinkStartOutput,
+  IAuthService,
+} from './auth.interface'
+import type { GitHubCallbackQueryDto } from './dtos/github-link.dto'
 import { LoginDto, LoginResponseDto, LogoutDto, TwoFactorAuthDto } from './dtos/login.dto'
 import { GetMeDto, UpdateMeDto } from './dtos/me.dto'
 import { ChangePasswordDto, RecoverPasswordDto, ResetPasswordDto } from './dtos/password.dto'
@@ -34,6 +42,7 @@ import {
   ResendRegistrationCodeDto,
 } from './dtos/register.dto'
 import { AuthTokens, RefreshTokenDto } from './dtos/tokens.dto'
+import { digestGithubLinkNonce, isGithubLinkNonce } from './github-link-nonce'
 
 const sameSiteDict: Record<typeof env.ENV_SCOPE, CookieOptions['sameSite']> = {
   local: 'lax',
@@ -49,6 +58,7 @@ const publicColumns = {
   role: users.role,
   groupId: users.groupId,
   githubName: users.githubName,
+  githubUserId: users.githubUserId,
   status: users.status,
   two_factor: users.two_factor,
   createdAt: users.createdAt,
@@ -68,6 +78,7 @@ const passwordColumns = {
 
 const REGISTRATION_CODE_TTL = 10 * ONE_MINUTE_IN_MS
 const MAX_REGISTRATION_CODE_ATTEMPTS = 5
+export const GITHUB_LINK_TTL = 10 * ONE_MINUTE_IN_MS
 
 type LoggedUserRecord = Pick<
   typeof users.$inferSelect,
@@ -77,6 +88,8 @@ type LoggedUserRecord = Pick<
   | 'email'
   | 'role'
   | 'status'
+  | 'githubName'
+  | 'githubUserId'
   | 'two_factor'
   | 'createdAt'
   | 'updatedAt'
@@ -95,6 +108,7 @@ export class AuthService implements IAuthService {
     private jwtService: JwtService,
     private mailService: MailService,
     loggerFactory: LoggerFactory,
+    private readonly githubAppService: GitHubAppService,
   ) {
     this.logger = loggerFactory.create(AuthService.name)
   }
@@ -108,6 +122,9 @@ export class AuthService implements IAuthService {
       role: user.role,
       status: user.status,
       twoFactor: user.two_factor,
+      githubName: user.githubName,
+      githubConnected: user.githubUserId !== null,
+      githubAppEnabled: env.GITHUB_APP_ENABLED,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
       deletedAt: user.deletedAt ?? undefined,
@@ -290,10 +307,7 @@ export class AuthService implements IAuthService {
       await this.cache.set({
         key: CacheKey.registrationVerification,
         scope: input.verificationId,
-        value: {
-          ...pendingRegistration,
-          attempts: pendingRegistration.attempts + 1,
-        },
+        value: { ...pendingRegistration, attempts: pendingRegistration.attempts + 1 },
         ttl: REGISTRATION_CODE_TTL,
       })
       return { ok: false, errKey: ErrKeys.invalidCredentials }
@@ -324,10 +338,7 @@ export class AuthService implements IAuthService {
       })
       .returning(publicColumns)
 
-    await this.cache.delete({
-      key: CacheKey.registrationVerification,
-      scope: input.verificationId,
-    })
+    await this.cache.delete({ key: CacheKey.registrationVerification, scope: input.verificationId })
 
     const { accessToken, refreshToken } = await this.prepareNewTokens(user.id, {
       userId: user.id,
@@ -361,11 +372,7 @@ export class AuthService implements IAuthService {
     await this.cache.set({
       key: CacheKey.registrationVerification,
       scope: input.verificationId,
-      value: {
-        ...pendingRegistration,
-        codeHash: this.hashVerificationCode(code),
-        attempts: 0,
-      },
+      value: { ...pendingRegistration, codeHash: this.hashVerificationCode(code), attempts: 0 },
       ttl: REGISTRATION_CODE_TTL,
     })
     await this.mailService.sendRegistrationVerificationCode({
@@ -425,6 +432,119 @@ export class AuthService implements IAuthService {
     }
 
     return { ok: true, ...this.toLoggedUser(user) }
+  }
+
+  async startGithubLink(user: UserMetadata): GitHubLinkStartOutput {
+    if (!env.GITHUB_APP_ENABLED || user.role !== 'student')
+      return { ok: false, errKey: ErrKeys.forbidden }
+
+    const [student] = await this.database.db
+      .select({ id: users.id })
+      .from(users)
+      .where(this.activeStudent(user.userId))
+    if (!student) return { ok: false, errKey: ErrKeys.forbidden }
+
+    try {
+      const ticket = randomBytes(32).toString('base64url')
+      await this.cache.setGithubLinkTicket(digestGithubLinkNonce(ticket), student.id, 60_000)
+      const bootstrapUrl = `${env.API_URL.replace(/\/+$/, '')}/auth/github/link/bootstrap`
+      return { ok: true, ticket, bootstrapUrl }
+    } catch {
+      return { ok: false, errKey: ErrKeys.internalServerError }
+    }
+  }
+
+  async bootstrapGithubLink(ticket: unknown): GitHubLinkBootstrapOutput {
+    if (!env.GITHUB_APP_ENABLED || !isGithubLinkNonce(ticket)) {
+      return { ok: false, errKey: ErrKeys.forbidden }
+    }
+    try {
+      const userId = await this.cache.consumeGithubLinkTicket(digestGithubLinkNonce(ticket))
+      if (!userId) return { ok: false, errKey: ErrKeys.forbidden }
+      const state = randomBytes(32).toString('base64url')
+      const linkIntent = randomBytes(32).toString('base64url')
+      const codeVerifier = randomBytes(32).toString('base64url')
+      const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url')
+      const authorizationUrl = this.githubAppService.createUserAuthorizationUrl({
+        state,
+        codeChallenge,
+      })
+      const stateDigest = digestGithubLinkNonce(state)
+      const intentDigest = digestGithubLinkNonce(linkIntent)
+      const stored = await this.cache.setGithubLink(
+        `${stateDigest}:${intentDigest}`,
+        { userId, codeVerifier },
+        GITHUB_LINK_TTL,
+      )
+      if (stored) return { ok: true, authorizationUrl, linkIntent, stateDigest }
+    } catch {
+      this.logger.warn('Could not start GitHub authorization')
+    }
+    return { ok: false, errKey: ErrKeys.internalServerError }
+  }
+
+  async completeGithubLink(
+    { state, code, error }: GitHubCallbackQueryDto,
+    linkIntent: unknown,
+  ): Promise<GitHubLinkCallbackResult> {
+    if (!isGithubLinkNonce(state) || !isGithubLinkNonce(linkIntent)) {
+      return { status: 'failed', intentConsumed: false }
+    }
+
+    let intentConsumed = false
+    try {
+      const stateDigest = digestGithubLinkNonce(state)
+      const intentDigest = digestGithubLinkNonce(linkIntent)
+      const pending = await this.cache.consumeGithubLink(`${stateDigest}:${intentDigest}`)
+      if (!pending) return { status: 'failed', intentConsumed }
+      intentConsumed = true
+
+      if (error === 'access_denied') return { status: 'cancelled', intentConsumed }
+      if (error !== undefined || typeof code !== 'string' || !code) {
+        return { status: 'failed', intentConsumed }
+      }
+
+      const identity = await this.githubAppService.exchangeUserAuthorization({
+        code,
+        codeVerifier: pending.codeVerifier,
+      })
+      const [student] = await this.database.db
+        .update(users)
+        .set({
+          githubUserId: BigInt(identity.id),
+          githubName: identity.login,
+          githubLinkedAt: new Date(),
+        })
+        .where(this.activeStudent(pending.userId))
+        .returning({ id: users.id })
+      return { status: student ? 'connected' : 'failed', intentConsumed }
+    } catch (error) {
+      const cause = error instanceof DrizzleQueryError ? error.cause : error
+      if (intentConsumed && isUniqueViolation(cause)) return { status: 'conflict', intentConsumed }
+      this.logger.warn('Could not complete GitHub authorization')
+      return { status: 'failed', intentConsumed }
+    }
+  }
+
+  async unlinkGithub(user: UserMetadata): ServiceOutput<unknown> {
+    if (user.role !== 'student') return { ok: false, errKey: ErrKeys.forbidden }
+
+    const [student] = await this.database.db
+      .update(users)
+      .set({ githubUserId: null, githubLinkedAt: null })
+      .where(this.activeStudent(user.userId))
+      .returning({ id: users.id })
+
+    return student ? { ok: true } : { ok: false, errKey: ErrKeys.forbidden }
+  }
+
+  private activeStudent(userId: string) {
+    return and(
+      eq(users.id, userId),
+      eq(users.role, 'student'),
+      eq(users.status, 'active'),
+      isNull(users.deletedAt),
+    )
   }
 
   async updateMe(userId: string, input: UpdateMeDto): ServiceOutput<GetMeDto> {

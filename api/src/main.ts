@@ -1,18 +1,24 @@
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { ValidationPipe } from '@nestjs/common'
+import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface'
 import { NestFactory } from '@nestjs/core'
 import { NestExpressApplication } from '@nestjs/platform-express'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import cookieParser from 'cookie-parser'
-// import { json, urlencoded } from 'express';
+import type { NextFunction, Request, Response } from 'express'
 import helmet from 'helmet'
 import { AppModule } from './app.module'
 import { AllExceptionsFilter } from './infra/exceptions.filter'
+import { shouldServeLocalUploads } from './infra/local-uploads'
 import { LoggingInterceptor } from './infra/logging.interceptor'
 import { ResponseValidatorInterceptor } from './infra/response-validator.interceptor'
 import { env } from './providers/config/env'
 import { CorrelationIdInterceptor } from './providers/correlation-id'
+import {
+  githubWebhookRawBody,
+  isGitHubWebhookRequest,
+} from './providers/github/github-webhook.controller'
 import { CustomLogger } from './providers/logger/custom-logger.service'
 
 async function bootstrap() {
@@ -20,8 +26,7 @@ async function bootstrap() {
   const logger = new CustomLogger('bootstrap')
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger,
-    // Disabled due to Evolution webhook payload size
-    // bodyParser: false,
+    rawBody: true,
   })
   app.enableShutdownHooks()
   app.set('trust proxy', 'loopback') // Trust requests from the loopback address
@@ -65,13 +70,13 @@ async function bootstrap() {
 
   app.use(cookieParser())
 
-  if (env.ENV_SCOPE === 'local') {
+  if (shouldServeLocalUploads(env.ENV_SCOPE)) {
     const uploadDirectory = resolve(process.cwd(), env.LOCAL_UPLOAD_DIR)
     await mkdir(uploadDirectory, { recursive: true })
     app.useStaticAssets(uploadDirectory, { prefix: '/uploads' })
   }
 
-  app.enableCors({
+  const corsOptions: CorsOptions = {
     origin: (origin, callback) => {
       if (!origin) {
         return callback(null, true)
@@ -99,6 +104,13 @@ async function bootstrap() {
     maxAge: 86400, // 24 hours
     preflightContinue: false,
     optionsSuccessStatus: 204,
+  }
+  app.enableCors((request: Request, callback) => {
+    callback(null, isGitHubWebhookRequest(request) ? { origin: false } : corsOptions)
+  })
+  app.use((request: Request, response: Response, next: NextFunction) => {
+    if (isGitHubWebhookRequest(request)) return githubWebhookRawBody(request, response, next)
+    next()
   })
 
   app.useGlobalPipes(

@@ -133,12 +133,11 @@ export class ActivityService implements IActivityService {
         })),
       )
       if (input.classroomIds.length)
-        await tx.insert(activityClassrooms).values(
-          input.classroomIds.map((classroomId) => ({
-            activityId: activity.id,
-            classroomId,
-          })),
-        )
+        await tx
+          .insert(activityClassrooms)
+          .values(
+            input.classroomIds.map((classroomId) => ({ activityId: activity.id, classroomId })),
+          )
       if (input.attachmentIds.length)
         await tx.insert(activityAttachments).values(
           input.attachmentIds.map((fileId) => ({
@@ -235,10 +234,7 @@ export class ActivityService implements IActivityService {
         visible.map(async (activity) => {
           const detail = await this.toDetailDto(activity)
           if (!groupId) return detail
-          return {
-            ...detail,
-            submission: submissionsByActivity.get(activity.id) ?? null,
-          }
+          return { ...detail, submission: submissionsByActivity.get(activity.id) ?? null }
         }),
       ),
     }
@@ -263,11 +259,7 @@ export class ActivityService implements IActivityService {
       if (student.groupId)
         await this.database.db
           .insert(activityViews)
-          .values({
-            activityId: id,
-            groupId: student.groupId,
-            userId: requester.userId,
-          })
+          .values({ activityId: id, groupId: student.groupId, userId: requester.userId })
           .onConflictDoNothing()
     }
     return { ok: true, ...(await this.toDetailDto(activity)) }
@@ -631,14 +623,11 @@ export class ActivityService implements IActivityService {
     let groupId: string | undefined
     if (requester.role === 'student') {
       const student = await this.findStudentContext(requester.userId)
-      groupId = student?.groupId ?? undefined
+      groupId = student?.groupId
       if (!student || !groupId || !(await this.isStudentAudience(activityId, student)))
         return { ok: false, errKey: ErrKeys.forbidden }
     }
-    return {
-      ok: true,
-      data: await this.findSubmissionsForGroup(activityId, groupId),
-    }
+    return { ok: true, data: await this.findSubmissionsForGroup(activityId, groupId) }
   }
 
   async getGroupDelivery(

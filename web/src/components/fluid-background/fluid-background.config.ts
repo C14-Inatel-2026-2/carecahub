@@ -1,5 +1,4 @@
-/** All visual and simulation settings live here. No runtime dependencies. */
-export const FLUID_CONFIG = {
+export const FLUID_BACKGROUND_CONFIG = {
   colors: ['#21678E', '#38A3C5', '#6BAFC6', '#1A5272'],
   background: '#2E2E2E',
   lightBackground: '#f5f5f5',

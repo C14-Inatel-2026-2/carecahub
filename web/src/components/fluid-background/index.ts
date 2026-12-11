@@ -1,2 +1,2 @@
-export type { FluidBackgroundProps } from './FluidBackground'
-export { FluidBackground } from './FluidBackground'
+export type { FluidBackgroundProps } from './fluid-background'
+export { FluidBackground } from './fluid-background'

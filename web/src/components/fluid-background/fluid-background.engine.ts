@@ -1,8 +1,15 @@
-import { FLUID_CONFIG as C } from './fluid.config'
+import { FLUID_BACKGROUND_CONFIG as C } from './fluid-background.config'
 
 type RGB = readonly [number, number, number]
 type Field = Float32Array
-type Splat = { x: number; y: number; vx: number; vy: number; color: RGB; amount: number }
+type Splat = {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  color: RGB
+  amount: number
+}
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 const rgb = (hex: string): RGB =>
   [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as unknown as RGB
@@ -272,7 +279,14 @@ export function mountFluid(canvas: HTMLCanvasElement, interactive = true): () =>
     pointers.set(e.pointerId, { x, y, time: t, phase })
     lastPointer = t
     if (fresh) {
-      sim.splat({ x, y, vx: 0, vy: 0, color: colorsAt(phase), amount: C.dyeAmount * 0.35 })
+      sim.splat({
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        color: colorsAt(phase),
+        amount: C.dyeAmount * 0.35,
+      })
       return
     }
     const dx = x - old.x,
@@ -348,8 +362,14 @@ export function mountFluid(canvas: HTMLCanvasElement, interactive = true): () =>
   io.observe(canvas)
   // Listen on window so the canvas never intercepts links, inputs or scrolling.
   if (interactive) {
-    window.addEventListener('pointermove', pointer, { passive: true, capture: true })
-    window.addEventListener('pointerdown', pointer, { passive: true, capture: true })
+    window.addEventListener('pointermove', pointer, {
+      passive: true,
+      capture: true,
+    })
+    window.addEventListener('pointerdown', pointer, {
+      passive: true,
+      capture: true,
+    })
     window.addEventListener('pointerup', forget, true)
     window.addEventListener('pointercancel', forget, true)
     window.addEventListener('blur', clear)

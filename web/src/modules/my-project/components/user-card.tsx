@@ -62,7 +62,7 @@ export function UserCard({
 
   return (
     <>
-      <Card className='ring-0 h-full flex flex-col gap-2 rounded-sm border border-border bg-card p-5 drop-shadow-lg/40 drop-shadow-foreground/10'>
+      <Card className='ring-0 flex flex-col gap-2 rounded-sm border border-border bg-card p-5 drop-shadow-lg/40 drop-shadow-foreground/10'>
         <div className='flex flex-row items-start justify-between gap-4'>
           <div className='flex flex-row items-center gap-4'>
             {user.gitHubDetails?.avatarUrl ? (
@@ -109,20 +109,18 @@ export function UserCard({
         </div>
 
         <div className='flex flex-row items-center justify-between gap-4'>
-          {user.githubName && (
-            <a
-              href={`https://github.com/${user.githubName}`}
-              target='_blank'
-              rel='noreferrer'
-              className='flex min-w-0 items-center gap-4 text-sm text-muted-foreground hover:text-foreground hover:underline'
-            >
-              <GitHubIcon className='size-8' />
-              <span className='truncate'>{user.githubName}</span>
-            </a>
-          )}
+          <a
+            href={`https://github.com/${user.githubName}`}
+            target='_blank'
+            rel='noreferrer'
+            className='flex min-w-0 items-center gap-4 text-sm text-muted-foreground hover:text-foreground hover:underline'
+          >
+            <GitHubIcon className='size-8' />
+            <span className='truncate'>{user.githubName}</span>
+          </a>
           {isGroupLeader && (
             <Badge
-              className='ml-auto w-fit bg-highlight-soft text-highlight-soft-foreground'
+              className='w-fit bg-highlight-soft text-highlight-soft-foreground'
               variant='default'
             >
               Líder

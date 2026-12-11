@@ -10,7 +10,7 @@ export function InviteUserCard({ className, ...props }: ComponentProps<typeof Bu
       type='button'
       aria-label='Convidar integrante'
       className={cn(
-        'flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-sm border border-border bg-card p-4 drop-shadow-lg/40 drop-shadow-foreground/10 transition-all duration-200 hover:border-r-3 hover:border-b-3 active:translate-y-0.5',
+        'flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-sm border border-border bg-card p-4 drop-shadow-lg/40 drop-shadow-foreground/10 border-x-3 border-b-3 transition-[border-color,translate,filter] duration-200 ease-in-out active:border-transparent! active:drop-shadow-none active:translate-y-0.5 active:duration-300',
         className
       )}
       {...props}

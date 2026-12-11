@@ -131,7 +131,7 @@ export function ActivityComposerPage() {
   }
 
   return (
-    <main className='flex min-h-full flex-col'>
+    <main className='flex min-h-full flex-col bg-background'>
       <header className='flex h-14 items-center border-b px-5'>
         <Link
           className='text-sm text-muted-foreground hover:text-foreground'
@@ -215,7 +215,7 @@ export function ActivityComposerPage() {
           </div>
         </section>
         <aside className='space-y-4'>
-          <div className='rounded-lg border p-4 bg-card'>
+          <div className='rounded-lg border p-4'>
             <p className='mb-3 text-sm font-medium'>Turmas destinatárias</p>
             <div className='grid gap-2'>
               {classrooms.map((classroom) => (
@@ -245,7 +245,7 @@ export function ActivityComposerPage() {
                       <Button
                         type='button'
                         variant='outline'
-                        className='w-full justify-start font-normal bg-card'
+                        className='w-full justify-start font-normal'
                         aria-label='Selecionar data de entrega'
                       />
                     }
@@ -269,7 +269,7 @@ export function ActivityComposerPage() {
                       <Button
                         type='button'
                         variant='outline'
-                        className='w-full justify-start font-normal bg-card'
+                        className='w-full justify-start font-normal'
                         aria-label='Selecionar horário de entrega'
                       />
                     }
@@ -319,7 +319,7 @@ export function ActivityComposerPage() {
                   value={submissionType}
                   onValueChange={(value) => setSubmissionType(value as ActivitySubmissionType)}
                 >
-                  <SelectTrigger className='w-full bg-card' aria-label='Tipo de entrega'>
+                  <SelectTrigger className='w-full' aria-label='Tipo de entrega'>
                     <span data-slot='select-value'>{submissionTypeLabels[submissionType]}</span>
                   </SelectTrigger>
                   <SelectContent>

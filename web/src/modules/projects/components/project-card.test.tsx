@@ -1,9 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { GroupCard } from '@/modules/groups/group-card'
 import type { Group } from '@/types/group'
-import { ProjectCard } from './project-card'
+import { GroupCard, ProjectCard } from './project-card'
 
 function groupWithProject(overrides: Partial<NonNullable<Group['project']>>): Group {
   return {
@@ -66,7 +65,13 @@ describe('ProjectCard', () => {
       groupWithProject({
         repositoryType: 'monorepo',
         repositories: [
-          { id: 'repo-1', url: 'https://github.com/acme/app', commitCount: 20, branchCount: 3 },
+          {
+            id: 'repo-1',
+            url: 'https://github.com/acme/app',
+            githubIntegrated: true,
+            commitCount: 20,
+            branchCount: 3,
+          },
         ],
       })
     )
@@ -82,8 +87,20 @@ describe('ProjectCard', () => {
       groupWithProject({
         repositoryType: 'multirepo',
         repositories: [
-          { id: 'repo-1', url: 'https://github.com/acme/web', commitCount: 12, branchCount: 2 },
-          { id: 'repo-2', url: 'https://github.com/acme/api', commitCount: 8, branchCount: 1 },
+          {
+            id: 'repo-1',
+            url: 'https://github.com/acme/web',
+            githubIntegrated: true,
+            commitCount: 12,
+            branchCount: 2,
+          },
+          {
+            id: 'repo-2',
+            url: 'https://github.com/acme/api',
+            githubIntegrated: true,
+            commitCount: 8,
+            branchCount: 1,
+          },
         ],
       })
     )
@@ -108,6 +125,7 @@ describe('ProjectCard', () => {
     })
 
     expect(html).toContain('hoje às 14:30')
+    expect(html).not.toContain('Última atualização em')
   })
 
   it('links the project details button to the selected project', () => {

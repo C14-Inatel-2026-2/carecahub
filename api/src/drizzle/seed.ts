@@ -239,7 +239,7 @@ const mentorsSeed = [
     name: 'Monitor Gabriel',
     registration: 201,
     githubName: 'monitor-gabriel',
-    classroom: null,
+    classroomId: null,
     email: 'monitor.gabriel@carecahub.local',
   },
   {
@@ -247,7 +247,7 @@ const mentorsSeed = [
     name: 'Monitor Amanda',
     registration: 202,
     githubName: 'monitor-amanda',
-    classroom: null,
+    classroomId: null,
     email: 'monitor.amanda@carecahub.local',
   },
 ] as const
@@ -417,11 +417,7 @@ export async function seed(environment: Record<string, string | undefined> = pro
       const now = new Date()
 
       for (const classroom of seedClassrooms) {
-        const classroomData = {
-          ...classroom,
-          archivedAt: null,
-          updatedAt: now,
-        }
+        const classroomData = { ...classroom, archivedAt: null, updatedAt: now }
         await tx.insert(classrooms).values(classroomData).onConflictDoUpdate({
           target: classrooms.id,
           set: classroomData,
@@ -437,7 +433,7 @@ export async function seed(environment: Record<string, string | undefined> = pro
         name: 'CarecaHub Admin',
         registration: 1000001,
         githubName: 'carecahub-admin',
-        classroom: null,
+        classroomId: null,
         email: 'admin@carecahub.local',
         password: adminPassword,
         role: 'admin' as const,
@@ -461,7 +457,7 @@ export async function seed(environment: Record<string, string | undefined> = pro
         email: 'teacher@carecahub.local',
         registration: 1100001,
         githubName: 'carecahub-teacher',
-        classroom: null,
+        classroomId: null,
         password: adminPassword,
         role: 'teacher' as const,
         status: 'active' as const,

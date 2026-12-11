@@ -20,6 +20,7 @@ export function ActivityCard({ activity }: { activity: Activity }) {
           <h2 className='truncate font-medium'>{activity.title}</h2>
         </div>
       </div>
+      <span className='sr-only'>Ver detalhes</span>
     </Button>
   )
 }

@@ -115,9 +115,10 @@ export function ActivityDetailsPage() {
         <div className='flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end'>
           {showSubmissionForm && (
             <Button
-              className='flex-1 sm:flex-none'
+              className='flex-1 sm:flex-none px-4'
               variant='highlight'
               type='submit'
+              size='xl'
               form={submissionFormId}
             >
               Enviar entrega

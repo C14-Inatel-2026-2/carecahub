@@ -19,6 +19,10 @@ export type RepositoryContributor = {
   commits: number
 }
 
+export type GitHubInstalledRepository = {
+  id: string
+}
+
 export type RepositoryDetails = {
   id: number
   node_id: string
@@ -29,9 +33,9 @@ export type RepositoryDetails = {
   description: string | null
   fork: boolean
   url: string
-  createdAt: string
-  updatedAt: string
-  pushedAt: string | null
+  created_at: string
+  updated_at: string
+  pushed_at: string | null
   homepage: string | null
   size: number
   stargazers_count: number
@@ -46,5 +50,4 @@ export type RepositoryDetails = {
   visibility: string
   archived: boolean
   disabled: boolean
-  [key: string]: unknown
 }

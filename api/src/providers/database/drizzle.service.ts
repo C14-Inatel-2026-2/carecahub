@@ -7,8 +7,8 @@ import { Pool } from 'pg'
 class NestDrizzleLogger implements DrizzleLogger {
   constructor(private readonly logger: Logger) {}
 
-  logQuery(query: string, params: unknown[]): void {
-    this.logger.debug(`${query} -- params: ${JSON.stringify(params)}`)
+  logQuery(query: string): void {
+    this.logger.debug(query)
   }
 }
 

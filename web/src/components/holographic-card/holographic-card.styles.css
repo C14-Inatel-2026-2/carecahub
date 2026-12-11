@@ -34,6 +34,69 @@
   outline: 2px solid #8a92a5;
   outline-offset: 7px;
 }
+
+.light .ch-holo__card {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid var(--holographic-card-light-border, #3b3e46);
+  border-radius: inherit;
+  background: var(
+    --holographic-card-light-bg,
+    radial-gradient(ellipse at 48% 0%, #1c1f23, #101114 70%)
+  );
+  box-shadow:
+    0 18px 35px #d8d7d7,
+    inset 0 0 0 1px #ebebeb;
+  transform: rotateX(var(--ch-rx)) rotateY(var(--ch-ry));
+  transition:
+    transform 500ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    box-shadow 400ms,
+    border-color 400ms;
+  pointer-events: none;
+}
+
+.light .ch-holo[data-active="true"] .ch-holo__card {
+  transition:
+    transform 100ms ease-out,
+    box-shadow 400ms,
+    border-color 400ms;
+  border-color: #a5a5a7;
+  box-shadow:
+    0 22px 42px #d8d7d7,
+    inset 0 0 18px #ebebeb;
+}
+
+.light .ch-holo__wordmark {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  color: #000000;
+}
+.light .ch-holo__wordmark span {
+  color: #797979;
+}
+
+.light .ch-holo__logo-outline {
+  background-color: #848586;
+  mask: url("./assets/logo-outline.svg") center / contain no-repeat;
+  -webkit-mask: url("./assets/logo-outline.svg") center / contain no-repeat;
+  opacity: 0.62;
+  transition:
+    opacity 450ms,
+    background-color 450ms;
+}
+
+.light .ch-holo__title {
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+  color: #000000;
+}
+
 .ch-holo__card {
   position: absolute;
   inset: 0;
@@ -156,9 +219,13 @@
   inset: 0;
 }
 .ch-holo__logo-outline {
-  background: url("./assets/logo-outline.svg") center / contain no-repeat;
+  background-color: #9da7b7;
+  mask: url("./assets/logo-outline.svg") center / contain no-repeat;
+  -webkit-mask: url("./assets/logo-outline.svg") center / contain no-repeat;
   opacity: 0.62;
-  transition: opacity 450ms;
+  transition:
+    opacity 450ms,
+    background-color 450ms;
 }
 .ch-holo__logo-fill,
 .ch-holo__logo-lines {

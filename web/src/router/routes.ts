@@ -2,7 +2,6 @@ export const appRoutes = {
   home: '/',
   login: '/login',
   register: '/register',
-  authLoading: '/auth/loading',
   users: '/users',
   mentors: '/mentors',
   projects: '/projects',
@@ -15,6 +14,8 @@ export const appRoutes = {
   activities: '/activities',
   createActivity: '/activities/new',
   classrooms: '/classrooms',
+  githubIntegration: '/github-integration',
+  loading: '/loading',
 } as const satisfies Record<string, `/${string}`>
 
 export type AppRoute = (typeof appRoutes)[keyof typeof appRoutes]

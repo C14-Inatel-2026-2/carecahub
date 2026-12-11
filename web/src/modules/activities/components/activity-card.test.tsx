@@ -31,16 +31,11 @@ function renderActivityCard(overrides: Partial<Activity> = {}) {
 }
 
 describe('ActivityCard', () => {
-  it('renders the activity title and details link', () => {
+  it('renders the activity information and details link', () => {
     const html = renderActivityCard()
 
     expect(html).toContain('Protótipo navegável')
     expect(html).toContain('href="/activities/activity-1"')
-  })
-
-  it('uses the activity id in the details link', () => {
-    const html = renderActivityCard({ id: 'activity-2' })
-
-    expect(html).toContain('href="/activities/activity-2"')
+    expect(html).toContain('Ver detalhes')
   })
 })

@@ -1,6 +1,6 @@
 import { groups, USER_ROLES, type UserRole, users } from '@db'
 import { Injectable } from '@nestjs/common'
-import { and, asc, count, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, asc, count, eq, ilike, inArray, isNull, ne, or } from 'drizzle-orm'
 import { userPublicColumns } from '@/drizzle/schema/entities'
 import { DrizzleService } from '@/providers/database/drizzle.service'
 import { GitHubService } from '@/providers/github/github.service'
@@ -89,7 +89,6 @@ export class UsersService implements IUsersService {
             ilike(users.name, `%${query.search}%`),
             ilike(users.email, `%${query.search}%`),
             ilike(users.githubName, `%${query.search}%`),
-            ilike(sql<string>`${users.role}::text`, `%${query.search}%`),
           )
         : undefined,
       query.classroomId ? eq(users.classroomId, query.classroomId) : undefined,

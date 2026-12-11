@@ -9,6 +9,7 @@ export enum CacheKey {
   twoFactorAuth = 'twoFactorAuth',
   registrationVerification = 'registrationVerification',
   recoverPasswordToken = 'recoverPasswordToken',
+  githubLink = 'githubLink',
 
   // Mail
   mailMessagesCount = 'mailMessagesCount',
@@ -31,6 +32,7 @@ export type CachePayloads = {
     attempts: number
   }
   [CacheKey.recoverPasswordToken]: string
+  [CacheKey.githubLink]: { userId: string; codeVerifier: string }
   [CacheKey.mailMessagesCount]: {
     count: number
     lastMessages: { date: Date }[]

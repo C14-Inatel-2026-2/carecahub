@@ -48,8 +48,8 @@ PostgreSQL roda no Docker (`carecahub_db`).
   - Redis guarda dados temporários, como os códigos de 2FA e os tokens de
     recuperação de senha.
   - O Supabase Storage guarda as imagens enviadas.
-  - A API do GitHub fornece os dados públicos dos perfis e as estatísticas dos
-    repositórios.
+  - O [GitHub App institucional](docs/github-app.md) confirma a identidade
+    GitHub dos alunos e fornece acesso aos repositórios selecionados.
 - **Entrega:** a cada pull request, o Jenkins roda lint, testes e build da API
   e do web. Na `main`, ele também aplica as migrations no banco do Supabase e
   publica a API e o web no Render.
@@ -310,8 +310,9 @@ cp .env.example .env
 ```
 
 No `api/.env`, defina pelo menos `JWT_SECRET`, `API_SECRET`,
-`SEED_ADMIN_PASSWORD` e `SEED_USER_PASSWORD`. O `GITHUB_TOKEN` é usado para
-buscar os dados do GitHub.
+`SEED_ADMIN_PASSWORD` e `SEED_USER_PASSWORD`. Mantenha
+`GITHUB_APP_ENABLED=false` no ambiente local. Para configurar a integração em
+produção, consulte o [guia do GitHub App institucional](docs/github-app.md).
 
 ```bash
 pnpm install

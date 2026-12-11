@@ -1,6 +1,5 @@
 import { toast } from 'sonner'
 import type { SWRConfiguration } from 'swr'
-import { useUser } from '@/stores/use-user'
 import { getApiErrorMessage } from './errors'
 import { fetcher } from './fetchers'
 
@@ -26,8 +25,6 @@ export const swrConfig: SWRConfiguration = {
     error: Error & { statusCode?: number; errKey?: string; friendlyMessage?: string },
     key
   ) => {
-    if (!useUser.getState().user) return
-
     // Show toast with error message
     toast.error('Erro ao carregar dados', {
       description: getApiErrorMessage(

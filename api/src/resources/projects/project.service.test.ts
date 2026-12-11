@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'vitest'
+import { projects, repositories } from '@db'
+import { describe, expect, it, vi } from 'vitest'
 import { ErrKeys, type UserMetadata } from '@/types'
 import { QueryResult } from '@/utils/mocks/query-result.mock'
 import { ProjectService } from './project.service'
@@ -10,7 +11,9 @@ function createService(
   contributorResults: unknown[][] = [],
 ) {
   const next = () => new QueryResult(results.shift())
-  const database = { db: { select: next, insert: next, update: next } }
+  const db = { select: next, insert: next, update: vi.fn(next), transaction: vi.fn() }
+  db.transaction.mockImplementation(async (operation) => operation(db))
+  const database = { db }
   const gitHubService = {
     getRepositoryFromUrl: async () => githubResults.shift(),
     getRepositoryContributors: async () => contributorResults.shift() ?? [],
@@ -24,7 +27,12 @@ function createService(
     }),
   }
   const loggerFactory = { create: () => ({ log() {}, info() {}, error() {} }) }
-  return new ProjectService(database as never, gitHubService as never, loggerFactory as never)
+  const service = new ProjectService(
+    database as never,
+    gitHubService as never,
+    loggerFactory as never,
+  )
+  return Object.assign(service, { db })
 }
 
 const projectId = '48d513dc-5a9e-4f13-9c13-ee27589bb7eb'
@@ -312,12 +320,28 @@ describe('ProjectService.remove', () => {
     assert.deepEqual(result, { ok: false, errKey: ErrKeys.forbidden })
   })
 
-  it('allows the group leader to soft delete the project', async () => {
-    const service = createService([[{ id: projectId, groupId }], [{ leaderId: 'leader-id' }], []])
+  it('soft deletes the project and releases its repository GitHub IDs in the same transaction', async () => {
+    const service = createService([
+      [{ id: projectId, groupId }],
+      [{ leaderId: 'leader-id' }],
+      [],
+      [],
+    ])
+    const set = vi.spyOn(QueryResult.prototype, 'set')
 
-    const result = await service.remove(projectId, student('leader-id'))
+    try {
+      const result = await service.remove(projectId, student('leader-id'))
 
-    assert.deepEqual(result, { ok: true })
+      assert.deepEqual(result, { ok: true })
+      expect(service.db.transaction).toHaveBeenCalledOnce()
+      expect(service.db.update.mock.calls).toEqual([[projects], [repositories]])
+      expect(set).toHaveBeenLastCalledWith({
+        githubRepositoryId: null,
+        updatedAt: expect.any(Date),
+      })
+    } finally {
+      set.mockRestore()
+    }
   })
 })
 
