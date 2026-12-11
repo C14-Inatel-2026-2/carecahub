@@ -4,7 +4,6 @@ import { ActivitiesPage } from "@/modules/activities/activities-page";
 import { ActivityComposerPage } from "@/modules/activities/activity-composer-page";
 import { ActivityDetailsPage } from "@/modules/activities/activity-details-page";
 import { ActivityGroupDeliveryPage } from "@/modules/activities/activity-group-delivery-page";
-import { AuthLoadingPage } from "@/modules/auth/auth-loading-page";
 import { LoginPage } from "@/modules/auth/login-page";
 import { RegisterPage } from "@/modules/auth/register-page";
 import { ClassroomDetailsPage } from "@/modules/classrooms/classroom-details-page";
